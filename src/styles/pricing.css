@@ -57,6 +57,8 @@
 .pricing-inner {
   position: relative;
   z-index: 1;
+  width: min(1320px, calc(100% - 40px));
+  max-width: none;
 }
 
 /* Top eyebrow row with custom isometric stacked-cards SVG emblem */
@@ -210,12 +212,246 @@
   text-transform: uppercase;
 }
 
-/* 3-Column Architectural Pricing Grid */
+/* 3-Column Top + 2-Column Full-Width Horizontal Bottom Grid (identical outer width, fits 1 screen) */
+.pricing-grid-top {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+  width: 100%;
+}
+
+.pricing-grid-bottom-full {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.pricing-grid-top .price-card-top,
+.pricing-grid-bottom-full .price-card-top {
+  min-height: 38px;
+  padding: 6px 18px;
+}
+
+.pricing-grid-top .price-tier,
+.pricing-grid-bottom-full .price-tier {
+  font-size: 1.14rem;
+}
+
+.pricing-grid-top .price-card-body {
+  padding: 14px 18px 16px;
+}
+
+.pricing-grid-top .price-amount-block {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.pricing-grid-top .price-desc {
+  margin: 0 0 8px;
+  font-size: 0.79rem;
+  line-height: 1.32;
+  min-height: 0;
+}
+
+.pricing-grid-top .price-cta,
+.pricing-grid-bottom-full .price-cta {
+  min-height: 32px;
+  font-size: 0.8rem;
+}
+
+.pricing-grid-top .price-list-head {
+  margin: 10px 0 5px;
+  font-size: 0.73rem;
+}
+
+.pricing-grid-top .price-features,
+.pricing-grid-bottom-full .price-features {
+  gap: 4px;
+}
+
+.pricing-grid-top .price-features li,
+.pricing-grid-bottom-full .price-features li {
+  gap: 7px;
+  font-size: 0.77rem;
+  line-height: 1.28;
+}
+
+.pricing-grid-top .price-features li svg,
+.pricing-grid-bottom-full .price-features li svg {
+  width: 13px;
+  height: 13px;
+}
+
+.price-card-main {
+  display: flex;
+  flex-direction: column;
+}
+
+.pricing-grid-bottom-full .price-card-top {
+  min-height: 44px;
+  padding: 8px 22px;
+}
+
+.pricing-grid-bottom-full .price-tier {
+  font-size: 1.26rem;
+}
+
+.price-card-wide .price-card-body {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: 26px;
+  align-items: center;
+  padding: 22px 22px 24px;
+}
+
+.price-card-wide .price-amount-block {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.price-card-wide .dot-price-svg {
+  height: clamp(38px, 3vw, 44px);
+}
+
+.price-card-wide .price-list-head {
+  margin: 0 0 9px;
+  font-size: 0.8rem;
+}
+
+.price-card-wide .price-desc {
+  min-height: 0;
+  font-size: 0.86rem;
+  line-height: 1.42;
+  margin: 0 0 14px;
+}
+
+.price-card-wide .price-cta {
+  min-height: 38px;
+  font-size: 0.85rem;
+}
+
+.price-card-wide .price-features {
+  gap: 8px;
+}
+
+.price-card-wide .price-features li {
+  font-size: 0.83rem;
+  line-height: 1.38;
+}
+
+.price-card-wide .price-features li svg {
+  width: 15px;
+  height: 15px;
+}
+
+.price-card-wide .price-card-list {
+  padding-left: 24px;
+  border-left: 1px solid #e4dceb;
+}
+
+[data-theme="dark"] .price-card-wide .price-card-list {
+  border-left-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Bigger, High-Contrast Dot-Matrix LED Price Display */
+.price-amount-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.price-amount {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.dot-price {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.dot-price-svg {
+  height: clamp(34px, 2.75vw, 40px);
+  width: auto;
+  max-width: 100%;
+  display: block;
+}
+
+.dot-price-dim circle {
+  fill: color-mix(in srgb, #140f17 17%, transparent);
+}
+
+.dot-price-lit circle {
+  fill: #110b14;
+}
+
+.price-card.featured .dot-price-dim circle {
+  fill: rgba(255, 255, 255, 0.19);
+}
+
+.price-card.featured .dot-price-lit circle {
+  fill: #ffffff;
+}
+
+[data-theme="dark"] .dot-price-dim circle {
+  fill: rgba(255, 255, 255, 0.18);
+}
+
+[data-theme="dark"] .dot-price-lit circle {
+  fill: #ffffff;
+}
+
+[data-theme="dark"] .price-card.featured .dot-price-dim circle {
+  fill: rgba(17, 17, 22, 0.19);
+}
+
+[data-theme="dark"] .price-card.featured .dot-price-lit circle {
+  fill: #0f0f14;
+}
+
+.price-sub-pill {
+  font: 550 0.68rem/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* 3-Column Top + 2-Column Centered Bottom Architectural Pricing Grid (fallback utility) */
 .pricing-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
   align-items: stretch;
+}
+
+.pricing-grid-bottom {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: calc((100% - 20px) * 2 / 3);
+  margin: 20px auto 0;
+}
+
+.price-sub-pill {
+  font: 500 0.68rem/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 .price-card {
@@ -338,20 +574,23 @@
   width: 100%;
   min-height: 46px;
   padding: 0 18px;
-  border: 1px solid #cfc3da;
-  background: transparent;
-  color: var(--ink);
-  font: 560 0.92rem/1 Geist, Arial, sans-serif;
+  border: 1px solid #18131d;
+  background: #18131d;
+  color: #ffffff;
+  font: 600 0.92rem/1 Geist, Arial, sans-serif;
   letter-spacing: -0.01em;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.2s, color 0.2s, border-color 0.2s, transform 0.2s;
+  box-shadow: 0 4px 12px rgba(24, 19, 29, 0.14);
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .price-cta:hover {
-  background: var(--ink);
-  color: var(--paper);
-  border-color: var(--ink);
+  background: var(--accent);
+  color: #14120c;
+  border-color: #14120c;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgba(173, 210, 25, 0.26);
 }
 
 .price-cta svg {
@@ -488,10 +727,35 @@
   text-underline-offset: 4px;
 }
 
-/* Standalone /pricing page top spacing */
+/* Compact one-screen spacing */
 .pricing-standalone {
-  padding-top: clamp(46px, 5vw, 72px);
+  padding: 14px 0 22px;
   border-top: 0;
+}
+
+.pricing-standalone .pricing-head {
+  margin-bottom: 12px;
+  gap: 14px;
+}
+
+.pricing-standalone .pricing-title {
+  font-size: clamp(1.75rem, 2.7vw, 2.3rem);
+  max-width: none;
+}
+
+.pricing-standalone .pricing-toggle {
+  padding: 3px;
+}
+
+.pricing-standalone .pricing-toggle button {
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 0.76rem;
+}
+
+.pricing-standalone .pricing-footnote {
+  margin-top: 10px;
+  font-size: 0.7rem;
 }
 
 /* ==========================================================================
@@ -588,15 +852,18 @@
 }
 
 [data-theme="dark"] .price-cta {
-  border-color: rgba(255, 255, 255, 0.22);
-  color: #f2f2f7;
-  background: rgba(255, 255, 255, 0.03);
+  border-color: #f2f2f7;
+  color: #121216;
+  background: #f2f2f7;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 
 [data-theme="dark"] .price-cta:hover {
   background: #d4f244;
   border-color: #d4f244;
   color: #111308;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(212, 242, 68, 0.24);
 }
 
 [data-theme="dark"] .price-features li svg {
@@ -676,10 +943,32 @@
 }
 
 /* Responsive */
+@media (max-width: 1120px) {
+  .price-card-wide .price-card-body {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .price-card-wide .price-card-list {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid #e4dceb;
+    padding-top: 16px;
+  }
+
+  [data-theme="dark"] .price-card-wide .price-card-list {
+    border-top-color: rgba(255, 255, 255, 0.1);
+  }
+}
+
 @media (max-width: 1020px) {
-  .pricing-grid {
+  .pricing-grid,
+  .pricing-grid-bottom,
+  .pricing-grid-top,
+  .pricing-grid-bottom-full {
     grid-template-columns: 1fr;
     max-width: 540px;
+    margin-inline: auto;
   }
 
   .price-desc {

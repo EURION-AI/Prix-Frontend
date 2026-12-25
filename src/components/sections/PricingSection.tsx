@@ -1,32 +1,98 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { DotMatrixPrice } from '@/components/ui/DotMatrixPrice';
 import { PLAN_META, PRICING, getUserRegion, type PaidPlan, type Region } from '@/lib/pricing';
 
 interface DisplayTier {
   id: 'free' | PaidPlan;
   name: string;
   priceDisplay: string;
-  capLabel: string;
-  prsLabel: string;
+  topPill: string;
+  capPill: string;
   description: string;
   ctaLabel: string;
   ctaHref: string;
   featured?: boolean;
-  features: string[];
+  listHead: string;
+  features: ReactNode[];
 }
 
-function PricingStackEmblem() {
+function BoltIcon() {
   return (
-    <svg className="pricing-emblem" viewBox="0 0 64 52" fill="none" aria-hidden="true">
-      <path className="card-leaf leaf-1" d="M6 15 19 6v33L6 46Z" stroke="currentColor" strokeWidth="1.4" opacity="0.4" />
-      <path className="card-leaf leaf-2" d="M11 16 24 7v33l-13 7Z" stroke="currentColor" strokeWidth="1.4" opacity="0.58" />
-      <path className="card-leaf leaf-3" d="M16 17 29 8v33l-13 7Z" stroke="currentColor" strokeWidth="1.4" opacity="0.78" />
-      <path className="card-leaf leaf-4" d="M21 18 35 9v34l-14 7Z" fill="var(--paper)" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M29 19 42 12v25l-13 7Z" fill="currentColor" opacity="0.92" />
-      <path d="M29 22 38 17v18l-9 5Z" fill="var(--accent)" opacity="0.88" />
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M13 2 4.5 13.5H11L10 22l9.5-11.5H13Z" />
     </svg>
+  );
+}
+
+function ArrowRightIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+function PriceCard({
+  tier,
+  wide = false,
+}: {
+  tier: DisplayTier;
+  wide?: boolean;
+}) {
+  return (
+    <article
+      className={`price-card${tier.featured ? ' featured' : ''}${wide ? ' price-card-wide' : ''}`}
+    >
+      <div className="price-card-top">
+        <span className="price-tier">{tier.name}</span>
+        {tier.featured ? (
+          <span className="price-popular-badge">
+            <BoltIcon />
+            Popular
+          </span>
+        ) : (
+          <span className="price-sub-pill">{tier.topPill}</span>
+        )}
+      </div>
+
+      <div className="price-card-body">
+        <div className="price-card-main">
+          <div className="price-amount-block">
+            <div className="price-amount">
+              <DotMatrixPrice value={tier.priceDisplay} />
+              <span className="price-unit">/mo</span>
+            </div>
+            <span className="price-cap">{tier.capPill}</span>
+          </div>
+
+          <p className="price-desc">{tier.description}</p>
+
+          <Link className="price-cta" href={tier.ctaHref}>
+            <span>{tier.ctaLabel}</span>
+            {tier.featured && <ArrowRightIcon />}
+          </Link>
+        </div>
+
+        <div className="price-card-list">
+          <p className="price-list-head">{tier.listHead}</p>
+
+          <ul className="price-features">
+            {tier.features.map((feat, idx) => (
+              <li key={`${tier.id}-${idx}`}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="m8.2 12.2 2.5 2.5 5.2-5.2" />
+                </svg>
+                <span>{feat}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </article>
   );
 }
 
@@ -45,84 +111,95 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
       id: 'free',
       name: PLAN_META.free.name,
       priceDisplay: `${freeSymbol}0`,
-      capLabel: PLAN_META.free.capUsd,
-      prsLabel: PLAN_META.free.prsCovered,
-      description: PLAN_META.free.tagline,
+      topPill: 'Standard queue',
+      capPill: 'Public only',
+      description: 'Try PRIX on open-source repos with zero card needed.',
       ctaLabel: 'Start free',
       ctaHref: '/login',
+      listHead: 'Includes:',
       features: [
-        'Routes strictly to :free models',
-        'Up to 5 public repositories',
-        'PR review summaries & inline hints',
-        'Zero surprise charges ever',
+        <>Up to 5 public repos</>,
+        <>Standard queue (<code>longer waits</code>)</>,
+        <>Basic PR review summaries</>,
+        <>Limited monthly reviews &amp; fixes</>,
+        <>No credit card required</>,
       ],
     },
     {
       id: 'starter',
       name: PLAN_META.starter.name,
       priceDisplay: r.starter.display,
-      capLabel: PLAN_META.starter.capUsd,
-      prsLabel: PLAN_META.starter.prsCovered,
-      description: PLAN_META.starter.tagline,
+      topPill: 'Fast queue',
+      capPill: '1× Capacity',
+      description: 'Skip the free wait line and ship public code daily.',
       ctaLabel: 'Choose Starter',
       ctaHref: `/checkout?plan=starter&region=${region}`,
+      listHead: 'Everything in Free, and:',
       features: [
-        'Unlimited repositories',
-        'Full DS V4.1 Flash agentic reviews',
-        '75% cap → Lite mode (never hard-cuts)',
-        '100% cap → graceful :free model fallback',
+        <>Unlimited public repos</>,
+        <>Faster review lane</>,
+        <>Full inline reviews &amp; auto-fixes</>,
+        <>Issue planning unlocked</>,
+        <>Smart fallback — never blocked</>,
       ],
     },
     {
       id: 'pro',
       name: PLAN_META.pro.name,
       priceDisplay: r.pro.display,
-      capLabel: PLAN_META.pro.capUsd,
-      prsLabel: PLAN_META.pro.prsCovered,
-      description: PLAN_META.pro.tagline,
+      topPill: 'Full agentic',
+      capPill: '2× Capacity',
+      description: 'For developers & small teams shipping private repos.',
       ctaLabel: 'Choose Pro',
       ctaHref: `/checkout?plan=pro&region=${region}`,
-      featured: true,
+      listHead: 'Everything in Starter, and:',
       features: [
-        'Private repositories supported',
-        '3 parallel specialist micro-agents',
-        'Bounded tool loop + Global Judge',
-        '3-stage budget cap protection',
+        <><strong>Private repos unlocked</strong></>,
+        <>3 parallel specialist agents</>,
+        <>Deep tool loop + <code>Judge</code></>,
+        <>Priority queue, zero cold waits</>,
+        <>2× Starter monthly allowance</>,
       ],
     },
     {
       id: 'pro_plus',
       name: PLAN_META.pro_plus.name,
       priceDisplay: r.pro_plus.display,
-      capLabel: PLAN_META.pro_plus.capUsd,
-      prsLabel: PLAN_META.pro_plus.prsCovered,
-      description: PLAN_META.pro_plus.tagline,
+      topPill: 'Popular',
+      capPill: '3× Capacity',
+      description: 'Built for heavy shippers running daily autofixes.',
       ctaLabel: 'Choose Pro+',
       ctaHref: `/checkout?plan=pro_plus&region=${region}`,
+      featured: true,
+      listHead: 'Everything in Pro, and:',
       features: [
-        'Everything in Pro',
-        '50% larger monthly AI budget cap',
-        'Priority autofix & issue planning',
-        'Razorpay (India) & PayPal (Global)',
+        <>3× Starter monthly allowance</>,
+        <>Heavy autofix &amp; planning room</>,
+        <>Deeper agentic reviews on big PRs</>,
+        <>Priority burst queue</>,
       ],
     },
     {
       id: 'team',
       name: PLAN_META.team.name,
       priceDisplay: r.team.display,
-      capLabel: PLAN_META.team.capUsd,
-      prsLabel: PLAN_META.team.prsCovered,
-      description: PLAN_META.team.tagline,
+      topPill: 'Teams',
+      capPill: '6× Capacity',
+      description: 'High-headroom reviews for fast-moving product teams.',
       ctaLabel: 'Choose Team',
       ctaHref: `/checkout?plan=team&region=${region}`,
+      listHead: 'Everything in Pro+, and:',
       features: [
-        'Everything in Pro+',
-        'Massive $5.70/mo AI budget headroom',
-        'Up to ~2,591 PRs/mo on DS V4.1 Flash',
-        'Shared org rule packs & AGENTS.md',
+        <>6× Starter monthly allowance</>,
+        <>Multi-repo team workflows</>,
+        <>Highest-priority review queue</>,
+        <>Priority email &amp; billing help</>,
       ],
     },
   ];
+
+  const topTiers = [tiers[0], tiers[2], tiers[3]];    // Free, Pro, Pro+ (featured)
+  const bottomTiers = [tiers[1], tiers[4]];           // Starter, Team
 
   return (
     <section
@@ -132,11 +209,6 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
     >
       {!standalone && <div className="passage pricing-cut" aria-hidden="true" />}
       <div className="wrap pricing-inner">
-        <div className="pricing-eyebrow-row">
-          <PricingStackEmblem />
-          <span className="pricing-badge">01 · Transparent 30% Budget Caps</span>
-        </div>
-
         <div className="pricing-head">
           <h2 id="pricing-heading" className="pricing-title">
             Find the <span className="pricing-plan-mark">plan</span> that works for you.
@@ -156,58 +228,22 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
           </div>
         </div>
 
-        <div
-          className="pricing-grid"
-          style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))' }}
-        >
-          {tiers.map((tier) => (
-            <article
-              key={tier.id}
-              className={`price-card${tier.featured ? ' featured' : ''}`}
-            >
-              <div className="price-card-top">
-                <span className="price-tier">{tier.name}</span>
-                {tier.featured && <span className="price-popular-badge">Most Popular</span>}
-              </div>
+        <div className="pricing-grid-top">
+          {topTiers.map((tier) => (
+            <PriceCard key={tier.id} tier={tier} />
+          ))}
+        </div>
 
-              <div className="price-card-body">
-                <div className="price-amount-row">
-                  <div className="price-amount">
-                    <span className="price-value">{tier.priceDisplay}</span>
-                    <span className="price-unit">/month</span>
-                  </div>
-                  <span className="price-cap">{tier.capLabel}</span>
-                </div>
-
-                <p className="price-desc">{tier.description}</p>
-                <p style={{ fontSize: 12, color: 'var(--muted)', fontFamily: 'var(--mono)', marginTop: -8 }}>
-                  {tier.prsLabel}
-                </p>
-
-                <Link className="price-cta" href={tier.ctaHref}>
-                  {tier.ctaLabel}
-                </Link>
-
-                <ul className="price-features">
-                  {tier.features.map((feat) => (
-                    <li key={feat}>
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <circle cx="12" cy="12" r="9" />
-                        <path d="m8.2 12.2 2.5 2.5 5.2-5.2" />
-                      </svg>
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </article>
+        <div className="pricing-grid-bottom-full">
+          {bottomTiers.map((tier) => (
+            <PriceCard key={tier.id} tier={tier} wide />
           ))}
         </div>
 
         <p className="pricing-footnote">
           <span>
-            Every paid tier enforces a 30% monthly AI budget cap: full agentic mode (0–75%),
-            lite mode (75–100%), and automatic :free model fallback at 100% — zero surprise bills.
+            Paid plans automatically switch to lite mode and fallback lanes at peak usage so
+            your pull requests are never blocked and you never get surprise bills.
           </span>
           <Link href="/affiliate">Earn Starter or Pro free via referrals →</Link>
         </p>
