@@ -1,36 +1,19 @@
 # Dependencies
-node_modules/
-.pnpm-store/
+/node_modules
+/.pnp
+.pnp.*
 
-# Next.js
-.next/
-out/
+# Next.js build output
+/.next/
+/out/
+/build
 
-# Environment
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-
-# Logs
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# IDEs
-.vscode/
-.idea/
-
-# OS
+# TypeScript / misc
+*.tsbuildinfo
+next-env.d.ts
 .DS_Store
-Thumbs.db
+*.log
 
-# Build artifacts
-tsconfig.tsbuildinfo
-
-# Configuration (contains secrets)
-opencode.json
-
-# Documentation
-ANALYSIS_DASHBOARD_SPECS.md
+# Local environment files
+.env
+.env*.local

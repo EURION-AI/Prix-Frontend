@@ -1,0 +1,108 @@
+:root{color-scheme:light}
+/* Matte black navbar in light theme (matches green logo mark & crisp contrast). */
+:root:not([data-theme=dark]) .mast .bar{background:linear-gradient(180deg,rgba(26,26,31,.95) 0%,rgba(16,16,20,.95) 100%);border-color:#2b2b33;box-shadow:0 10px 28px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.08);color:#ededef}
+:root:not([data-theme=dark]) .mast.compact .bar{box-shadow:0 12px 32px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.08)}
+:root:not([data-theme=dark]) .mast .wordmark,html:not([data-theme=dark]) .mast .wordmark svg.wordmark-matrix{color:#f4f4f6;fill:#f4f4f6}
+html:not([data-theme=dark]) .mast .wordmark svg.wm-mark{fill:var(--accent);background:none;padding:0;border-radius:0}
+:root:not([data-theme=dark]) .mast .wordmark-matrix .wm-dim{opacity:.14}
+:root:not([data-theme=dark]) .mast nav a{color:#c9c9d1}
+:root:not([data-theme=dark]) .mast nav a:hover{color:#ffffff}
+:root:not([data-theme=dark]) #runner{background:rgba(255,255,255,.10)}
+:root:not([data-theme=dark]) .mast .repo{color:#f4f4f6}
+:root:not([data-theme=dark]) .mast .repo:hover{color:#ffffff}
+:root:not([data-theme=dark]) .mast #theme{color:#e4e4ea;background:transparent;border:0;box-shadow:none}
+:root:not([data-theme=dark]) .mast #theme:hover{background:rgba(255,255,255,.12);color:#ffffff}
+:root:not([data-theme=dark]) .mast .toggle span{background:#f4f4f6}
+:root:not([data-theme=dark]) .mast .button.small{background:#f5f5ee;color:#141418;border-color:transparent;box-shadow:0 2px 8px rgba(0,0,0,.22)}
+:root:not([data-theme=dark]) .mast .button.small:hover{background:#ffffff;color:#0e0e11}
+:root:not([data-theme=dark]) .mast :focus-visible{outline-color:var(--accent)}
+:root:not([data-theme=dark]) .mast nav.open{background:#16161a;border-color:#2b2b33;box-shadow:0 20px 36px rgba(0,0,0,.35)}
+:root:not([data-theme=dark]) .mast nav.open a{border-top-color:#2b2b33}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --paper:#0f0f11;--ink:#ededef;--soft:#a1a1aa;--muted:#888891;
+  --line:#27272c;--pale:#222227;--wash:#18181b;
+  --rust:#c4b5d6;--green:#7fd9ab;--red:#f09c8a;
+}
+[data-theme=dark] #theme .day{display:block}
+[data-theme=dark] #theme .night{display:none}
+[data-theme=dark] .mast .bar{background:linear-gradient(180deg,#e1f65ef5 0%,#d4ed3df5 100%);border-color:#b6d024;box-shadow:0 12px 32px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.55);color:#16141a}
+[data-theme=dark] .mast .wordmark,[data-theme=dark] .mast .wordmark svg.wm-mark,html[data-theme=dark] .mast .wordmark svg.wordmark-matrix{color:#16141a;fill:#16141a}
+html[data-theme=dark] .mast .wordmark svg.wm-mark{background:none;padding:0;border-radius:0}
+[data-theme=dark] .mast .wordmark-matrix .wm-dim{opacity:.06}
+[data-theme=dark] .mast nav a,[data-theme=dark] .mast .repo,[data-theme=dark] .mast #theme,[data-theme=dark] .mast .toggle{color:#16141a;border-color:transparent}
+[data-theme=dark] .mast nav a:hover,[data-theme=dark] .mast .repo:hover,[data-theme=dark] .mast #theme:hover{color:#000}
+[data-theme=dark] .mast .repo svg,[data-theme=dark] .mast #theme svg,[data-theme=dark] .mast .toggle svg{color:#16141a;fill:currentColor}
+[data-theme=dark] .mast #theme svg,[data-theme=dark] .mast .toggle svg{fill:none;stroke:#16141a}
+[data-theme=dark] .mast #theme,[data-theme=dark] .mast .toggle{background:transparent;border:0;box-shadow:none}
+[data-theme=dark] .mast #theme:hover,[data-theme=dark] .mast .toggle:hover{background:#16141a1c;color:#000}
+[data-theme=dark] .mast #theme:hover svg,[data-theme=dark] .mast .toggle:hover svg{stroke:#000}
+[data-theme=dark] .mast .button.small{background:#141418;color:#f5f5ee;border-color:transparent;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+[data-theme=dark] .mast .button.small:hover{background:#26262c}
+[data-theme=dark] .mast :focus-visible{outline-color:#16141a}
+[data-theme=dark] .eyebrow,[data-theme=dark] .partners{color:#b4b4bc}
+[data-theme=dark] #runner{background:#16141a16}
+[data-theme=dark] .mast nav.open{background:#dcf54e;border-color:#b6d024;color:#16141a}
+[data-theme=dark] .skip{background:var(--paper)}
+[data-theme=dark] .primary,[data-theme=dark] .step.current .number,[data-theme=dark] .avatar{color:#30152f}
+[data-theme=dark] .avatar svg{fill:#30152f}
+[data-theme=dark] .dark{background:#ededef;color:#141416}
+[data-theme=dark] .dark:hover{background:#d4d4d8}
+[data-theme=dark] .outline{background:#1c1c20;color:var(--ink);border-color:#34343b}
+[data-theme=dark] .outline:hover{background:#27272d}
+[data-theme=dark] .compat{background:#121215}
+[data-theme=dark] .wordmark svg{fill:var(--accent)}
+[data-theme=dark] h1 em span{color:#85e5b7;animation-name:mint}
+@keyframes mint{0%{color:#f9f3fc}65%{color:#bcff7d}100%{color:#85e5b7}}
+[data-theme=dark] .marked svg{stroke:#84dc88}
+/* Machined warm-graphite hardware lighting (replaces bruised purple inversion). */
+[data-theme=dark] #px-metal stop,[data-theme=dark] #px-glass stop{stop-color:#3a3a41}
+[data-theme=dark] #px-metal stop:nth-of-type(3n),[data-theme=dark] #px-glass stop:nth-of-type(3n){stop-color:#232328}
+[data-theme=dark] #px-metal stop:nth-of-type(5n),[data-theme=dark] #px-glass stop:nth-of-type(5n){stop-color:#575761}
+[data-theme=dark] #px-white stop{stop-color:#323238}
+[data-theme=dark] #px-white stop:nth-of-type(n+2){stop-color:#26262c}
+[data-theme=dark] #px-white stop:last-of-type{stop-color:#1c1c21}
+[data-theme=dark] #px-grid path{stroke:#26262c}
+[data-theme=dark] #px-dots path{stroke:#505059}
+[data-theme=dark] .machine [stroke="#cfc5d6"],[data-theme=dark] .machine [stroke="#c0c3c7"]{stroke:#3f3f47}
+[data-theme=dark] .machine [stroke="#cfc5d6"][stroke-width="1"]{stroke:#4e4e58}
+[data-theme=dark] .machine [stroke="#bfb4ca"]{stroke:#484852}
+[data-theme=dark] .machine [stroke="#fff"]{stroke:#686873}
+[data-theme=dark] .machine [fill="#301633"]{fill:#ededef}
+[data-theme=dark] .machine [stroke="#442046"]{stroke:#ededef}
+[data-theme=dark] .machine [stroke="#6a3877"]{stroke:#cbe84f}
+[data-theme=dark] .machine [stroke="#a77ab0"]{stroke:#585863}
+[data-theme=dark] .machine .signal{stroke:#cce655}
+[data-theme=dark] .machine [stroke="#bbbfc3"]{stroke:#52525b}
+[data-theme=dark] .machine [fill="white"][stroke]{fill:#202025}
+[data-theme=dark] .machine [stroke="#ac98b7"]{stroke:#4a4a54}
+[data-theme=dark] .figure{background:none}
+[data-theme=dark] .workspace{background-color:#2c2437;border-color:#483c58}
+[data-theme=dark] .review{background:#1e1925;border-color:#50445d}
+[data-theme=dark] .steps:before{background:#564766}
+[data-theme=dark] .number,[data-theme=dark] .player .icon{border-color:#645570}
+[data-theme=dark] .player:hover .icon{color:#21162b}
+[data-theme=dark] .file pre i{color:#bdaec7}
+[data-theme=dark] .file pre strong{color:#d6acff}
+[data-theme=dark] .minus,[data-theme=dark] .fail{background:#42242c}
+[data-theme=dark] .plus,[data-theme=dark] .pass{background:#16362f}
+[data-theme=dark] mark{color:#32122b}
+[data-theme=dark] .module{background:#302539;border-color:#56485d}
+[data-theme=dark] .module[aria-pressed=true]{background:#493751;border-color:#be9ae1}
+[data-theme=dark] .module.source{background:#283d2b;border-color:#648254}
+[data-theme=dark] .branches{stroke:#493452}
+[data-theme=dark] .drawing{stroke:#dfb0f3}
+[data-theme=dark] #features{background:#20162a;border-block:1px solid #3b304b}
+[data-theme=dark] .instructions li:before,[data-theme=dark] .providers{background:#332a41}
+[data-theme=dark] .providers button[aria-pressed=true]{background:#554669}
+[data-theme=dark] .options input:before{background:#23192d}
+[data-theme=dark] .faq{background:#1b1722}
+[data-theme=dark] .lookup label,[data-theme=dark] .questions details,[data-theme=dark] .result-count,[data-theme=dark] .questions summary:after{border-color:#4b4055}
+[data-theme=dark] .closing{background:#2d203e;color:var(--accent)}
+[data-theme=dark] .closing .dark{background:var(--accent)}
+[data-theme=dark] :focus-visible{outline:2px solid #71717a;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+  body,.button,.mast .bar,.compat,.config,.review,.number,.closing,.questions summary,.faq{transition:background-color .23s,color .23s,border-color .23s}
+  .mast .bar{transition:background-color .23s,height .35s var(--ease),box-shadow .35s}
+  .machine stop{transition:stop-color .3s}
+}
