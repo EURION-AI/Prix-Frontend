@@ -1,37 +1,21 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
-import { FREE_MAX_REPOS, PLAN_META, type PlanTier } from '@/lib/pricing';
-
-interface UserProfile {
-  username: string;
-  email: string | null;
-  avatarUrl: string | null;
-  plan: PlanTier;
-  selectedRepos: string[];
-  prsReviewed: number;
-  usageLimitCap: number;
-}
+import { useAuth } from '@/components/providers/AuthProvider';
+import { FREE_MAX_REPOS, PLAN_META } from '@/lib/pricing';
 
 export default function ProfilePage() {
   const router = useRouter();
-  const [user, setUser] = useState<UserProfile | null>(null);
+  const { user, loading } = useAuth();
 
   useEffect(() => {
-    fetch('/api/auth/user', { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!data?.authenticated || !data.user) {
-          router.replace('/login');
-          return;
-        }
-        setUser(data.user);
-      })
-      .catch(() => router.replace('/login'));
-  }, [router]);
+    if (!loading && !user) {
+      router.replace('/login');
+    }
+  }, [loading, user, router]);
 
   if (!user) {
     return (

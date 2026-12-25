@@ -6,7 +6,9 @@
  *   - Strict allowlist (`isAllowedProxyPath`) blocks SSRF, path traversal,
  *     and deleted admin/mock routes (`admin/migrate`, `affiliate/generate`, etc.).
  *   - Injects server-only `Authorization: Bearer $PRIX_API_SECRET`.
- *   - Forwards `cookie` and `set-cookie` cleanly for signed HttpOnly sessions.
+ *   - Forwards `cookie` and ALL `set-cookie` headers cleanly (including on 3xx redirects)
+ *     so multi-cookie OAuth callbacks (`prix_session`, `prix_gh_token`, clearing state) stay intact.
+ *   - Enforces upstream `AbortSignal.timeout()` so slow/cold backend calls fail fast.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -14,10 +16,43 @@ import { isAllowedProxyPath } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 
+const UPSTREAM_TIMEOUT_MS = 15_000;
+
+const FORWARDED_REQUEST_HEADERS = [
+  'content-type',
+  'cookie',
+  'x-razorpay-signature',
+  'paypal-transmission-id',
+  'paypal-transmission-time',
+  'paypal-cert-url',
+  'paypal-auth-algo',
+  'paypal-transmission-sig',
+  'user-agent',
+  'x-forwarded-for',
+  'origin',
+] as const;
+
 function getBackendUrl(): string | null {
   const raw = process.env.PRIX_BACKEND_URL;
   if (!raw) return null;
   return raw.replace(/\/$/, '');
+}
+
+function appendSetCookies(from: Headers, to: Headers): void {
+  const getSetCookie = (from as unknown as { getSetCookie?: () => string[] }).getSetCookie;
+  if (typeof getSetCookie === 'function') {
+    const cookies = getSetCookie.call(from);
+    if (cookies.length > 0) {
+      for (const c of cookies) {
+        to.append('set-cookie', c);
+      }
+      return;
+    }
+  }
+  const single = from.get('set-cookie');
+  if (single) {
+    to.set('set-cookie', single);
+  }
 }
 
 async function handleProxy(
@@ -43,18 +78,10 @@ async function handleProxy(
   });
 
   const headers = new Headers();
-  const contentType = req.headers.get('content-type');
-  if (contentType) headers.set('content-type', contentType);
-  const cookie = req.headers.get('cookie');
-  if (cookie) headers.set('cookie', cookie);
-  const rzpSig = req.headers.get('x-razorpay-signature');
-  if (rzpSig) headers.set('x-razorpay-signature', rzpSig);
-  const ua = req.headers.get('user-agent');
-  if (ua) headers.set('user-agent', ua);
-  const xff = req.headers.get('x-forwarded-for');
-  if (xff) headers.set('x-forwarded-for', xff);
-  const origin = req.headers.get('origin');
-  if (origin) headers.set('origin', origin);
+  for (const name of FORWARDED_REQUEST_HEADERS) {
+    const val = req.headers.get(name);
+    if (val) headers.set(name, val);
+  }
 
   const apiSecret = process.env.PRIX_API_SECRET;
   if (apiSecret) {
@@ -71,13 +98,13 @@ async function handleProxy(
       headers,
       body,
       redirect: 'manual',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
 
     const location = upstream.headers.get('location');
     if (upstream.status >= 300 && upstream.status < 400 && location) {
       const redirectRes = NextResponse.redirect(location, upstream.status);
-      const setCookie = upstream.headers.get('set-cookie');
-      if (setCookie) redirectRes.headers.set('set-cookie', setCookie);
+      appendSetCookies(upstream.headers, redirectRes.headers);
       return redirectRes;
     }
 
@@ -85,23 +112,23 @@ async function handleProxy(
     const resHeaders = new Headers();
     const upContentType = upstream.headers.get('content-type');
     if (upContentType) resHeaders.set('content-type', upContentType);
+    const cacheControl = upstream.headers.get('cache-control');
+    if (cacheControl) resHeaders.set('cache-control', cacheControl);
 
-    // Forward multiple Set-Cookie headers intact
-    const getSetCookie = (upstream.headers as unknown as { getSetCookie?: () => string[] }).getSetCookie;
-    if (typeof getSetCookie === 'function') {
-      for (const c of getSetCookie.call(upstream.headers)) {
-        resHeaders.append('set-cookie', c);
-      }
-    } else {
-      const single = upstream.headers.get('set-cookie');
-      if (single) resHeaders.set('set-cookie', single);
-    }
+    appendSetCookies(upstream.headers, resHeaders);
 
     return new NextResponse(resBody, {
       status: upstream.status,
       headers: resHeaders,
     });
-  } catch {
+  } catch (err: unknown) {
+    const errName = err instanceof Error ? err.name : '';
+    if (errName === 'TimeoutError' || errName === 'AbortError') {
+      return NextResponse.json(
+        { error: 'PRIX backend timed out. Please retry.' },
+        { status: 504 }
+      );
+    }
     return NextResponse.json(
       { error: 'Unable to reach PRIX backend service.' },
       { status: 502 }

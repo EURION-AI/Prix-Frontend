@@ -4,21 +4,8 @@ import Link from 'next/link';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
-import { FREE_MAX_REPOS, PLAN_META, type PlanTier } from '@/lib/pricing';
-
-interface UserProfile {
-  githubId: number;
-  username: string;
-  email: string | null;
-  avatarUrl: string | null;
-  plan: PlanTier;
-  selectedRepos: string[];
-  githubInstallationId: number | null;
-  installationStatus: string;
-  prsReviewed: number;
-  planExpiresAt: string | null;
-  subscriptionProvider: string | null;
-}
+import { useAuth, type AuthUser } from '@/components/providers/AuthProvider';
+import { FREE_MAX_REPOS, PLAN_META } from '@/lib/pricing';
 
 interface RepoItem {
   id: number;
@@ -32,7 +19,8 @@ interface RepoItem {
 function DashboardInner() {
   const router = useRouter();
   const params = useSearchParams();
-  const [user, setUser] = useState<UserProfile | null>(null);
+  const { refresh: refreshAuth } = useAuth();
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [repos, setRepos] = useState<RepoItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyRepo, setBusyRepo] = useState<string | null>(null);
@@ -41,25 +29,20 @@ function DashboardInner() {
   const [filterSelected, setFilterSelected] = useState(false);
   const [sortBy, setSortBy] = useState<'date' | 'name-asc' | 'name-desc'>('date');
 
-  const loadUserAndRepos = useCallback(async () => {
-    const userRes = await fetch('/api/auth/user', { credentials: 'include' });
-    if (!userRes.ok) {
+  const loadUserAndRepos = useCallback(async (force = false) => {
+    const profile = await refreshAuth(force);
+    if (!profile) {
       router.replace('/login');
       return;
     }
-    const userData = await userRes.json();
-    if (!userData?.authenticated || !userData.user) {
-      router.replace('/login');
-      return;
-    }
-    setUser(userData.user);
+    setUser(profile);
 
     const repoRes = await fetch('/api/github/repos', { credentials: 'include' });
     if (repoRes.ok) {
       const repoData = await repoRes.json();
       setRepos(Array.isArray(repoData?.repos) ? repoData.repos : []);
     }
-  }, [router]);
+  }, [refreshAuth, router]);
 
   useEffect(() => {
     let active = true;
@@ -93,7 +76,7 @@ function DashboardInner() {
     const data = await res.json();
     if (data?.found) {
       setMessage({ kind: 'ok', text: 'GitHub App connected successfully.' });
-      await loadUserAndRepos();
+      await loadUserAndRepos(true);
     } else {
       setMessage({ kind: 'warn', text: 'GitHub App installation not found yet. Install it first and retry.' });
     }

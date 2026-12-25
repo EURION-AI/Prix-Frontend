@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { JsonLd } from '@/components/seo/JsonLd';
+import { AuthProvider } from '@/components/providers/AuthProvider';
 import { SITE } from '@/lib/site';
 import './globals.css';
 
@@ -123,7 +124,9 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: PREPAINT_SCRIPT }} />
         <JsonLd />
       </head>
-      <body id="top">{children}</body>
+      <body id="top">
+        <AuthProvider>{children}</AuthProvider>
+      </body>
     </html>
   );
 }

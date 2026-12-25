@@ -26,18 +26,45 @@ describe('Frontend Security & Architecture Checks', () => {
     }
   });
 
-  it('BFF proxy enforces allowlist, path traversal guard, and PRIX_API_SECRET', () => {
+  it('BFF proxy enforces allowlist, path traversal guard, multi-cookie redirects, timeouts, and PRIX_API_SECRET', () => {
     const proxy = readText('src/app/api/[...path]/route.ts');
     const sec = readText('src/lib/security.ts');
+    const nextCfg = readText('next.config.mjs');
     assert.match(proxy, /isAllowedProxyPath/);
     assert.match(proxy, /PRIX_BACKEND_URL/);
     assert.match(proxy, /PRIX_API_SECRET/);
     assert.match(proxy, /redirect:\s*'manual'/);
+    assert.match(proxy, /AbortSignal\.timeout/);
+    assert.match(proxy, /appendSetCookies\(upstream\.headers,\s*redirectRes\.headers\)/);
+    assert.match(proxy, /paypal-transmission-sig/);
     assert.doesNotMatch(proxy, /NEXT_PUBLIC_BACKEND_URL/);
     assert.doesNotMatch(proxy, /process\.env\.DATABASE_URL/);
+    assert.match(sec, /paypal\/capture-upgrade/);
+    assert.match(sec, /razorpay\/verify-upgrade/);
     assert.doesNotMatch(sec, /admin\/migrate/);
     assert.doesNotMatch(sec, /affiliate\/generate/);
     assert.match(sec, /\.\./);
+    assert.match(nextCfg, /poweredByHeader:\s*false/);
+    assert.match(nextCfg, /X-Content-Type-Options/);
+  });
+
+  it('Shares auth state via AuthProvider without per-page fetch duplication', () => {
+    const layout = readText('src/app/layout.tsx');
+    const header = readText('src/components/layout/SiteHeader.tsx');
+    const dashboard = readText('src/app/dashboard/page.tsx');
+    const profile = readText('src/app/dashboard/profile/page.tsx');
+    const login = readText('src/app/login/page.tsx');
+    const provider = readText('src/components/providers/AuthProvider.tsx');
+    assert.match(layout, /<AuthProvider>/);
+    assert.match(provider, /inflightRef/);
+    assert.match(header, /useAuth\(/);
+    assert.doesNotMatch(header, /\/api\/auth\/user/);
+    assert.match(dashboard, /useAuth\(/);
+    assert.doesNotMatch(dashboard, /\/api\/auth\/user/);
+    assert.match(profile, /useAuth\(/);
+    assert.doesNotMatch(profile, /\/api\/auth\/user/);
+    assert.match(login, /useAuth\(/);
+    assert.doesNotMatch(login, /\/api\/auth\/user/);
   });
 
   it('SiteHeader preserves the animated fluid pill navbar across all routes', () => {

@@ -4,36 +4,23 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
+import { useAuth } from '@/components/providers/AuthProvider';
 
 function LoginInner() {
   const router = useRouter();
   const params = useSearchParams();
+  const { authenticated, loading: checking } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [checking, setChecking] = useState(true);
 
   const errorParam = params.get('error');
   const msgParam = params.get('message');
 
   useEffect(() => {
-    let alive = true;
-    fetch('/api/auth/user', { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!alive) return;
-        if (data?.authenticated) {
-          router.replace('/dashboard');
-        } else {
-          setChecking(false);
-        }
-      })
-      .catch(() => {
-        if (alive) setChecking(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [router]);
+    if (!checking && authenticated) {
+      router.replace('/dashboard');
+    }
+  }, [checking, authenticated, router]);
 
   const startGithubOAuth = async () => {
     setLoading(true);

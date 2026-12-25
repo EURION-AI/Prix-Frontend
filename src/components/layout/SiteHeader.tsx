@@ -3,12 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-
-interface NavUser {
-  username: string;
-  avatarUrl: string | null;
-  plan: string;
-}
+import { useAuth } from '@/components/providers/AuthProvider';
 
 const NAV_ITEMS = [
   { href: '/#workflow', label: 'How it works', match: '' },
@@ -31,7 +26,7 @@ export function SiteHeader({ subpage = false }: { subpage?: boolean } = {}) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [compact, setCompact] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const [user, setUser] = useState<NavUser | null>(null);
+  const { user } = useAuth();
 
   const moveRunner = useCallback((el: HTMLElement | null) => {
     const runner = runnerRef.current;
@@ -73,27 +68,6 @@ export function SiteHeader({ subpage = false }: { subpage?: boolean } = {}) {
       window.removeEventListener('resize', resetRunnerToActive);
     };
   }, [pathname, resetRunnerToActive]);
-
-  useEffect(() => {
-    let alive = true;
-    fetch('/api/auth/user', { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (alive && data?.authenticated && data.user) {
-          setUser({
-            username: data.user.username,
-            avatarUrl: data.user.avatarUrl || null,
-            plan: data.user.plan || 'free',
-          });
-        }
-      })
-      .catch(() => {
-        // unauthenticated or backend offline in static preview
-      });
-    return () => {
-      alive = false;
-    };
-  }, [pathname]);
 
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
