@@ -1,0 +1,488 @@
+/* Animated Newsletter Subscribe Widget inside #contact .contact-book */
+
+/* Override .contact-book > div { display:flex; align-items:center; gap:15px } in studio.css */
+.contact-book > .nl-box,
+.nl-box {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  margin-top: 26px;
+  width: 100%;
+  max-width: 440px;
+  min-height: 0;
+  position: relative;
+  z-index: 2;
+}
+
+.nl-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font: 500 0.78rem/1.2 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--harbor-detail, #515263);
+  white-space: nowrap;
+}
+
+.nl-label .nl-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #85502b;
+  display: inline-block;
+}
+
+/* Main capsule shell */
+.nl-form {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  height: 54px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.5px solid #d9cbb6;
+  box-shadow: 0 8px 22px rgba(65, 42, 24, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition:
+    max-width 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    padding 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.3s,
+    border-color 0.3s,
+    box-shadow 0.3s;
+  width: 100%;
+  overflow: visible;
+}
+
+.nl-form:focus-within {
+  border-color: #85502b;
+  box-shadow: 0 10px 26px rgba(65, 42, 24, 0.14), 0 0 0 3px rgba(133, 80, 43, 0.14);
+}
+
+.contact-book .nl-input-wrap,
+.nl-input-wrap {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 9px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: 12px;
+  padding-right: 6px;
+  transition: opacity 0.24s ease, max-width 0.42s cubic-bezier(0.22, 1, 0.36, 1), padding 0.42s ease;
+  max-width: 360px;
+  overflow: hidden;
+}
+
+.nl-mail-ico {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  stroke: #7a573d;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nl-input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #232432;
+  font: 500 0.92rem/1 Geist, Arial, sans-serif;
+  outline: none;
+}
+
+.nl-input::placeholder {
+  color: #8c7b6f;
+}
+
+.nl-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 42px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 0;
+  background: #232432;
+  color: #fcf8ed;
+  font: 580 0.88rem/1 Geist, Arial, sans-serif;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    width 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    padding 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.25s,
+    color 0.25s,
+    transform 0.2s;
+}
+
+.nl-btn:hover {
+  background: #141521;
+  transform: translateY(-1px);
+}
+
+.nl-btn:active {
+  transform: scale(0.97);
+}
+
+.nl-btn-arrow {
+  width: 15px;
+  height: 15px;
+  stroke: #d9f747;
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.22s ease;
+}
+
+.nl-btn:hover .nl-btn-arrow {
+  transform: translateX(3px);
+}
+
+/* Error shake */
+.nl-box.is-error .nl-form {
+  border-color: #ad3318;
+  animation: nl-shake 0.38s ease;
+}
+
+@keyframes nl-shake {
+  0%, 100% { transform: translateX(0); }
+  22% { transform: translateX(-6px); }
+  45% { transform: translateX(6px); }
+  68% { transform: translateX(-4px); }
+  88% { transform: translateX(3px); }
+}
+
+/* Phase 1: COLLAPSE + ENVELOPE SEAL + PAPER PLANE TAKEOFF */
+.nl-box.is-sending .nl-form {
+  width: 68px;
+  padding: 5px;
+  justify-content: center;
+  background: #232432;
+  border-color: #232432;
+  box-shadow: 0 12px 28px rgba(35, 36, 50, 0.28);
+}
+
+.nl-box.is-sending .nl-input-wrap,
+.nl-box.is-sent .nl-input-wrap {
+  max-width: 0;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.nl-box.is-sending .nl-btn {
+  width: 56px;
+  padding: 0;
+  background: transparent;
+}
+
+.nl-box.is-sending .nl-btn-text,
+.nl-box.is-sending .nl-btn-arrow {
+  display: none;
+}
+
+/* Animated flying envelope -> paper-plane SVG burst */
+.nl-flight-svg {
+  position: absolute;
+  left: 34px;
+  top: 50%;
+  width: 220px;
+  height: 110px;
+  transform: translate(-18px, -78px);
+  pointer-events: none;
+  overflow: visible;
+  z-index: 4;
+}
+
+.nl-env-group {
+  transform-origin: 24px 78px;
+  animation: nl-env-launch 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.nl-env-flap {
+  transform-origin: 24px 71px;
+  animation: nl-flap-seal 0.28s ease forwards;
+}
+
+.nl-arc-trail {
+  stroke: #85502b;
+  stroke-width: 2;
+  stroke-dasharray: 6 6;
+  stroke-linecap: round;
+  fill: none;
+  opacity: 0;
+  animation: nl-arc-draw 0.85s 0.16s ease forwards;
+}
+
+.nl-plane-burst {
+  transform-origin: 0 0;
+  opacity: 0;
+  animation: nl-plane-fly 0.78s 0.22s cubic-bezier(0.28, 0.08, 0.32, 1) forwards;
+}
+
+@keyframes nl-flap-seal {
+  0% { transform: scaleY(-1); }
+  100% { transform: scaleY(1); }
+}
+
+@keyframes nl-env-launch {
+  0% { transform: translate(0, 0) scale(0.8); opacity: 0; }
+  18% { transform: translate(0, -6px) scale(1.06); opacity: 1; }
+  45% { transform: translate(8px, -18px) scale(0.92); opacity: 1; }
+  62% { transform: translate(20px, -28px) scale(0.35); opacity: 0; }
+  100% { transform: translate(20px, -28px) scale(0); opacity: 0; }
+}
+
+@keyframes nl-arc-draw {
+  0% { opacity: 0; stroke-dashoffset: 60; }
+  30% { opacity: 0.8; }
+  75% { opacity: 0.65; }
+  100% { opacity: 0; stroke-dashoffset: -40; }
+}
+
+@keyframes nl-plane-fly {
+  0% { opacity: 0; transform: translate(34px, 66px) rotate(-18deg) scale(0.45); }
+  20% { opacity: 1; transform: translate(56px, 52px) rotate(-26deg) scale(1.05); }
+  65% { opacity: 1; transform: translate(148px, 16px) rotate(-22deg) scale(1); }
+  100% { opacity: 0; transform: translate(208px, -8px) rotate(-18deg) scale(0.75); }
+}
+
+/* Phase 2: CONFIRMED PILL — AMOLED matte black matching navbar! */
+.nl-box.is-sent .nl-form {
+  width: 100%;
+  padding: 5px 8px 5px 8px;
+  justify-content: space-between;
+  background: linear-gradient(180deg, #1a1a1f 0%, #101014 100%);
+  border-color: #2b2b33;
+  color: #f4f4f6;
+  overflow: hidden;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.contact-book .nl-confirmed,
+.nl-confirmed {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  animation: nl-fade-up 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes nl-fade-up {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.nl-check-svg {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.nl-check-ring {
+  fill: #d9f747;
+  stroke: none;
+}
+
+.nl-check-tick {
+  fill: none;
+  stroke: #101014;
+  stroke-width: 3.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 28;
+  stroke-dashoffset: 0;
+  animation: nl-tick-draw 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes nl-tick-draw {
+  from { stroke-dashoffset: 28; }
+  to { stroke-dashoffset: 0; }
+}
+
+.nl-confirm-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.nl-confirm-copy strong {
+  font: 620 0.88rem/1.12 Geist, Arial, sans-serif;
+  color: #f4f4f6;
+}
+
+.nl-confirm-copy span {
+  font: 400 0.74rem/1.2 var(--mono);
+  color: #b4b4c2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nl-reset {
+  border: 0;
+  background: #f5f5ee;
+  color: #141418;
+  padding: 0 14px;
+  height: 34px;
+  border-radius: 999px;
+  font: 600 0.76rem/1 Geist, Arial, sans-serif;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.2s, transform 0.16s;
+}
+
+.nl-reset:hover {
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+
+.nl-hint {
+  margin: 10px 4px 0;
+  display: block;
+  width: 100%;
+  font: 400 0.78rem/1.4 var(--mono);
+  color: var(--harbor-detail, #6b5e54);
+  min-height: 1.2em;
+}
+
+.nl-box.is-error .nl-hint {
+  color: #ad3318;
+}
+
+/* Spinning sealing ring inside collapsed pill */
+.nl-spinner {
+  width: 24px;
+  height: 24px;
+  stroke: #d9f747;
+  fill: none;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  animation: nl-spin 0.72s linear infinite;
+}
+
+@keyframes nl-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ==========================================================================
+   DARK THEME (#contact midnight obsidian)
+   ========================================================================== */
+[data-theme="dark"] .nl-label {
+  color: #a9a7bc;
+}
+
+[data-theme="dark"] .nl-label .nl-dot {
+  background: #d4f244;
+}
+
+[data-theme="dark"] .nl-form {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .nl-form:focus-within {
+  border-color: #d4f244;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4), 0 0 0 3px rgba(212, 242, 68, 0.18);
+}
+
+[data-theme="dark"] .nl-mail-ico {
+  stroke: #c7c4d8;
+}
+
+[data-theme="dark"] .nl-input {
+  color: #f4f4f8;
+}
+
+[data-theme="dark"] .nl-input::placeholder {
+  color: #8b8a9e;
+}
+
+[data-theme="dark"] .nl-btn {
+  background: #d4f244;
+  color: #111308;
+}
+
+[data-theme="dark"] .nl-btn:hover {
+  background: #e3ff62;
+}
+
+[data-theme="dark"] .nl-btn-arrow {
+  stroke: #111308;
+}
+
+[data-theme="dark"] .nl-box.is-sending .nl-form {
+  background: #1b1d28;
+  border-color: #d4f244;
+}
+
+[data-theme="dark"] .nl-arc-trail {
+  stroke: #d4f244;
+}
+
+[data-theme="dark"] .nl-box.is-sent .nl-form {
+  background: linear-gradient(180deg, #16161b 0%, #0d0d11 100%);
+  border-color: rgba(212, 242, 68, 0.42);
+}
+
+[data-theme="dark"] .nl-hint {
+  color: #8f8da4;
+}
+
+[data-theme="dark"] .nl-box.is-error .nl-hint {
+  color: #ff9d80;
+}
+
+@media (max-width: 640px) {
+  .contact-book > .nl-box,
+  .nl-box {
+    max-width: 100%;
+  }
+
+  .contact-book .nl-form,
+  .nl-form {
+    height: 52px;
+    flex-wrap: nowrap;
+  }
+
+  .contact-book .nl-input-wrap,
+  .nl-input-wrap {
+    flex-wrap: nowrap;
+    padding-left: 11px;
+    gap: 7px;
+  }
+
+  .nl-input {
+    font-size: 0.875rem;
+  }
+
+  .nl-btn {
+    height: 40px;
+    padding: 0 14px;
+    font-size: 0.84rem;
+  }
+
+  .contact-book .nl-hint,
+  .nl-hint {
+    font-size: 0.74rem;
+  }
+}
