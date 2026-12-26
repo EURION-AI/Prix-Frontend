@@ -14,6 +14,7 @@ interface RepoItem {
   private: boolean;
   updated_at: string;
   html_url?: string;
+  appInstalled?: boolean;
 }
 
 function DashboardInner() {
@@ -28,20 +29,45 @@ function DashboardInner() {
   const [search, setSearch] = useState('');
   const [filterSelected, setFilterSelected] = useState(false);
   const [sortBy, setSortBy] = useState<'date' | 'name-asc' | 'name-desc'>('date');
+  const [installUrl, setInstallUrl] = useState<string>(
+    `https://github.com/apps/${process.env.NEXT_PUBLIC_GITHUB_APP_NAME || 'prix-ai-automation'}/installations/new`
+  );
+  const [installModalRepo, setInstallModalRepo] = useState<RepoItem | null>(null);
+  const [recheckingModal, setRecheckingModal] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
 
-  const loadUserAndRepos = useCallback(async (force = false) => {
+  const loadUserAndRepos = useCallback(async (force = false): Promise<RepoItem[]> => {
     const profile = await refreshAuth(force);
     if (!profile) {
       router.replace('/login');
-      return;
+      return [];
     }
-    setUser(profile);
 
     const repoRes = await fetch('/api/github/repos', { credentials: 'include' });
     if (repoRes.ok) {
       const repoData = await repoRes.json();
-      setRepos(Array.isArray(repoData?.repos) ? repoData.repos : []);
+      const loadedRepos: RepoItem[] = Array.isArray(repoData?.repos) ? repoData.repos : [];
+      setRepos(loadedRepos);
+      if (repoData?.installUrl) {
+        setInstallUrl(repoData.installUrl);
+      }
+      setUser({
+        ...profile,
+        githubInstallationId:
+          repoData?.installationId !== undefined ? repoData.installationId : profile.githubInstallationId,
+        installationStatus:
+          typeof repoData?.installationStatus === 'string'
+            ? repoData.installationStatus
+            : profile.installationStatus,
+        selectedRepos: Array.isArray(repoData?.selectedRepos)
+          ? repoData.selectedRepos
+          : profile.selectedRepos,
+      });
+      return loadedRepos;
     }
+
+    setUser(profile);
+    return [];
   }, [refreshAuth, router]);
 
   useEffect(() => {
@@ -86,6 +112,13 @@ function DashboardInner() {
     if (!user) return;
     const isSelected = user.selectedRepos.includes(repo.full_name);
     const action = isSelected ? 'remove' : 'add';
+
+    if (action === 'add' && repo.appInstalled === false) {
+      setModalError(null);
+      setInstallModalRepo(repo);
+      return;
+    }
+
     setBusyRepo(repo.full_name);
     setMessage(null);
 
@@ -98,6 +131,12 @@ function DashboardInner() {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (data?.code === 'app_not_installed') {
+          if (data?.installUrl) setInstallUrl(data.installUrl);
+          setModalError(null);
+          setInstallModalRepo(repo);
+          return;
+        }
         setMessage({ kind: 'warn', text: data?.error || 'Could not update repository.' });
         return;
       }
@@ -106,6 +145,27 @@ function DashboardInner() {
       setMessage({ kind: 'warn', text: 'Network error while updating repository.' });
     } finally {
       setBusyRepo(null);
+    }
+  };
+
+  const recheckRepoAccess = async () => {
+    if (!installModalRepo) return;
+    setRecheckingModal(true);
+    setModalError(null);
+    try {
+      const loaded = await loadUserAndRepos(true);
+      const updated = loaded.find((r) => r.full_name === installModalRepo.full_name);
+      if (updated?.appInstalled) {
+        const repoName = updated.full_name;
+        setInstallModalRepo(null);
+        setMessage({ kind: 'ok', text: `GitHub App access confirmed for ${repoName}. You can enable PRIX now.` });
+      } else {
+        setModalError(
+          `Still waiting for GitHub App access on ${installModalRepo.full_name}. Save your changes on GitHub and click Recheck.`
+        );
+      }
+    } finally {
+      setRecheckingModal(false);
     }
   };
 
@@ -138,7 +198,6 @@ function DashboardInner() {
 
   const meta = PLAN_META[user.plan] || PLAN_META.free;
   const repoLimitLabel = user.plan === 'free' ? `${user.selectedRepos.length} / ${FREE_MAX_REPOS}` : `${user.selectedRepos.length} / ∞`;
-  const appSlug = process.env.NEXT_PUBLIC_GITHUB_APP_NAME || 'prix-ai-automation';
 
   return (
     <div className="wrap">
@@ -181,14 +240,14 @@ function DashboardInner() {
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <a
               className="button primary small"
-              href={`https://github.com/apps/${appSlug}/installations/new`}
+              href={installUrl}
               target="_blank"
               rel="noopener noreferrer"
             >
               Install GitHub App
             </a>
             <button type="button" className="button outline small" onClick={checkInstallation}>
-              I&apos;ve installed — Check
+              Refresh status
             </button>
           </div>
         </div>
@@ -266,6 +325,7 @@ function DashboardInner() {
           <div className="app-repo-list">
             {filteredRepos.map((repo) => {
               const selected = user.selectedRepos.includes(repo.full_name);
+              const missingApp = repo.appInstalled === false;
               return (
                 <div key={repo.id} className={`app-repo-row${selected ? ' selected' : ''}`}>
                   <div>
@@ -274,6 +334,18 @@ function DashboardInner() {
                       <span className={`app-badge ${repo.private ? '' : 'app-badge-green'}`}>
                         {repo.private ? 'Private' : 'Public'}
                       </span>
+                      {missingApp && (
+                        <span
+                          className="app-badge"
+                          style={{
+                            background: 'rgba(180, 35, 24, 0.1)',
+                            color: '#b42318',
+                            border: '1px solid rgba(180, 35, 24, 0.25)',
+                          }}
+                        >
+                          App not installed
+                        </span>
+                      )}
                       {repo.updated_at && (
                         <span>Updated {new Date(repo.updated_at).toLocaleDateString()}</span>
                       )}
@@ -281,11 +353,22 @@ function DashboardInner() {
                   </div>
                   <button
                     type="button"
-                    className={`button small ${selected ? 'outline' : 'dark'}`}
+                    className={`button small ${selected ? 'outline' : missingApp ? 'outline' : 'dark'}`}
                     disabled={busyRepo === repo.full_name}
                     onClick={() => toggleRepo(repo)}
+                    style={
+                      missingApp && !selected
+                        ? { borderColor: 'rgba(180, 35, 24, 0.35)', color: '#b42318' }
+                        : undefined
+                    }
                   >
-                    {busyRepo === repo.full_name ? 'Saving…' : selected ? 'Disable' : 'Enable PRIX'}
+                    {busyRepo === repo.full_name
+                      ? 'Saving…'
+                      : selected
+                      ? 'Disable'
+                      : missingApp
+                      ? 'Install App'
+                      : 'Enable PRIX'}
                   </button>
                 </div>
               );
@@ -293,6 +376,77 @@ function DashboardInner() {
           </div>
         )}
       </div>
+
+      {installModalRepo && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="install-modal-title"
+          onClick={() => setInstallModalRepo(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            background: 'rgba(18, 12, 24, 0.55)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <div
+            className="app-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 460, width: '100%', boxShadow: '0 24px 64px rgba(0, 0, 0, 0.28)' }}
+          >
+            <div className="app-stat-label" style={{ color: '#b42318', marginBottom: 6 }}>
+              GitHub App access required
+            </div>
+            <h2
+              id="install-modal-title"
+              style={{ margin: '0 0 8px', fontFamily: 'Bricolage, sans-serif', color: 'var(--ink)', fontSize: '1.3rem' }}
+            >
+              Grant PRIX access to <em>{installModalRepo.name}</em>
+            </h2>
+            <p className="app-subtitle" style={{ margin: '0 0 16px', fontSize: 14 }}>
+              The PRIX GitHub App isn&apos;t installed on <strong>{installModalRepo.full_name}</strong> yet.
+              Add this repository in your GitHub App settings so PRIX can review its pull requests.
+            </p>
+
+            {modalError && (
+              <div className="app-banner app-banner-warn" style={{ marginBottom: 14, fontSize: 13 }}>
+                <span>{modalError}</span>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="button outline small"
+                onClick={() => setInstallModalRepo(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="button outline small"
+                disabled={recheckingModal}
+                onClick={recheckRepoAccess}
+              >
+                {recheckingModal ? 'Checking…' : 'Recheck access'}
+              </button>
+              <a
+                className="button primary small"
+                href={installUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Grant access on GitHub
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
