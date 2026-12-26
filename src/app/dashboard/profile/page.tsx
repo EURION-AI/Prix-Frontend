@@ -1,15 +1,46 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { FREE_MAX_REPOS, PLAN_META } from '@/lib/pricing';
 
+function SignOutIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      style={{ flexShrink: 0 }}
+    >
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <polyline points="16 17 21 12 16 7" />
+      <line x1="21" y1="12" x2="9" y2="12" />
+    </svg>
+  );
+}
+
 export default function ProfilePage() {
   const router = useRouter();
-  const { user, loading } = useAuth();
+  const { user, loading, logout } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await logout();
+    } finally {
+      router.replace('/login');
+    }
+  };
 
   useEffect(() => {
     if (!loading && !user) {
@@ -84,6 +115,45 @@ export default function ProfilePage() {
               ))}
             </div>
           )}
+        </div>
+
+        <div
+          className="app-card"
+          style={{
+            marginTop: 20,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 16,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div>
+            <div className="app-stat-label">Session</div>
+            <p className="app-stat-meta" style={{ margin: '4px 0 0' }}>
+              Sign out of PRIX on this browser. Your repositories and plan stay saved.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            className="button small"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              background: 'transparent',
+              color: '#b42318',
+              border: '1px solid rgba(180, 35, 24, 0.35)',
+              fontWeight: 600,
+              cursor: signingOut ? 'wait' : 'pointer',
+              opacity: signingOut ? 0.65 : 1,
+            }}
+          >
+            <SignOutIcon />
+            <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
+          </button>
         </div>
       </div>
     </AppShell>
