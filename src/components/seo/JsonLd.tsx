@@ -23,7 +23,7 @@ const JSON_LD = {
       url: SITE.url,
       logo: {
         '@type': 'ImageObject',
-        url: `${SITE.url}/assets/images/icon-512.png`,
+        url: `${SITE.url}/assets/images/prix.svg?v=2`,
         width: 512,
         height: 512,
       },

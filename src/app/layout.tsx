@@ -73,11 +73,11 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: '/assets/images/prix.svg?v=2', type: 'image/svg+xml' },
-      { url: '/assets/images/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
-      { url: '/assets/images/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
+      { url: '/assets/images/favicon-32x32.png?v=2', sizes: '32x32', type: 'image/png' },
+      { url: '/assets/images/favicon-16x16.png?v=2', sizes: '16x16', type: 'image/png' },
     ],
-    shortcut: '/assets/images/favicon-32x32.png',
-    apple: [{ url: '/assets/images/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+    shortcut: '/assets/images/favicon-32x32.png?v=2',
+    apple: [{ url: '/assets/images/apple-touch-icon.png?v=2', sizes: '180x180', type: 'image/png' }],
   },
   manifest: '/manifest.webmanifest',
   appleWebApp: {
