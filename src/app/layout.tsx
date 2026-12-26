@@ -72,7 +72,7 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: '/assets/images/prix.svg', type: 'image/svg+xml' },
+      { url: '/assets/images/prix.svg?v=2', type: 'image/svg+xml' },
       { url: '/assets/images/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
       { url: '/assets/images/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
     ],
