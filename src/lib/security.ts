@@ -10,7 +10,6 @@ const ALLOWED_PROXY_PREFIXES = [
   'auth/callback',
   'auth/logout',
   'auth/user',
-  'auth/test-login',
   'github/repos',
   'github/discover-installation',
   'github/validate-installation',

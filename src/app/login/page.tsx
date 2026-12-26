@@ -30,37 +30,12 @@ function LoginInner() {
 
   const errorParam = params.get('error');
   const msgParam = params.get('message');
-  const showTestLogin =
-    process.env.NEXT_PUBLIC_VERCEL_ENV === 'preview' ||
-    process.env.NEXT_PUBLIC_ALLOW_TEST_LOGIN === 'true' ||
-    process.env.NODE_ENV === 'development';
 
   useEffect(() => {
     if (!checking && authenticated) {
       router.replace('/dashboard');
     }
   }, [checking, authenticated, router]);
-
-  const startTestLogin = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/auth/test-login', {
-        method: 'POST',
-        credentials: 'include',
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.success) {
-        setError(data?.error || 'Test login is disabled on this environment.');
-        setLoading(false);
-        return;
-      }
-      window.location.href = '/dashboard';
-    } catch {
-      setError('Unable to reach authentication server.');
-      setLoading(false);
-    }
-  };
 
   const startGithubOAuth = async () => {
     setLoading(true);
@@ -142,18 +117,6 @@ function LoginInner() {
           <GitHubIcon />
           <span>{checking ? 'Checking session…' : loading ? 'Redirecting to GitHub…' : 'Continue with GitHub'}</span>
         </button>
-
-        {showTestLogin && (
-          <button
-            type="button"
-            className="button outline small"
-            style={{ width: '100%', justifyContent: 'center', marginTop: 10 }}
-            disabled={loading || checking}
-            onClick={startTestLogin}
-          >
-            Login as Test User (Preview)
-          </button>
-        )}
 
         <p style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 20, lineHeight: 1.5 }}>
           By continuing, you agree to our{' '}
