@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
 import { UsageMeter } from '@/components/dashboard/UsageMeter';
@@ -97,6 +97,21 @@ function DashboardInner() {
     };
   }, [loadUserAndRepos, params]);
 
+  const lastFocusCheckRef = useRef(0);
+
+  // Auto-recheck GitHub App installation when the user switches back from GitHub settings
+  useEffect(() => {
+    const onFocus = () => {
+      const now = Date.now();
+      if (document.visibilityState === 'visible' && !loading && now - lastFocusCheckRef.current > 5000) {
+        lastFocusCheckRef.current = now;
+        void loadUserAndRepos(true);
+      }
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [loadUserAndRepos, loading]);
+
   const checkInstallation = async () => {
     setMessage(null);
     const res = await fetch('/api/github/discover-installation', { credentials: 'include' });
@@ -185,6 +200,9 @@ function DashboardInner() {
     return [...list].sort((a, b) => {
       if (sortBy === 'name-asc') return a.full_name.localeCompare(b.full_name);
       if (sortBy === 'name-desc') return b.full_name.localeCompare(a.full_name);
+      const aInst = a.appInstalled ? 1 : 0;
+      const bInst = b.appInstalled ? 1 : 0;
+      if (aInst !== bInst) return bInst - aInst;
       return new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime();
     });
   }, [repos, search, filterSelected, sortBy, user?.selectedRepos]);
