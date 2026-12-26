@@ -34,6 +34,7 @@ function CheckoutInner() {
   const isUpgrade = params.get('upgrade') === 'true' && plan === 'pro';
   const [region, setRegion] = useState<Region>('US');
   const [method, setMethod] = useState<'razorpay' | 'paypal'>('razorpay');
+  const [authChecked, setAuthChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,6 +43,31 @@ function CheckoutInner() {
     setRegion(r);
     setMethod(r === 'IN' ? 'razorpay' : 'paypal');
   }, [params]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/auth/user', { credentials: 'include' })
+      .then(async (res) => {
+        if (!res.ok) throw new Error('unauth');
+        const data = await res.json();
+        if (!data?.authenticated || !data.user) throw new Error('unauth');
+        if (!cancelled) setAuthChecked(true);
+      })
+      .catch(() => {
+        if (!cancelled) router.replace('/login?message=auth_required_purchase');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
+
+  if (!authChecked) {
+    return (
+      <div className="wrap" style={{ maxWidth: 880 }}>
+        <p className="app-subtitle">Checking your session…</p>
+      </div>
+    );
+  }
 
   const meta = PLAN_META[plan];
   const priceInfo = PRICING[region][plan];
@@ -81,10 +107,11 @@ function CheckoutInner() {
         subscription_id: data.subscriptionId,
         order_id: data.orderId,
         name: 'PRIX AI Auditor',
-        description: isUpgrade ? 'One-time Starter → Pro Upgrade' : `${meta.name} (${meta.capUsd})`,
+        description: isUpgrade ? 'One-time Starter → Pro Upgrade' : `${meta.name} Plan`,
         theme: { color: '#d4f244' },
         handler: async (resp: Record<string, string>) => {
-          const verify = await fetch('/api/razorpay/verify-payment', {
+          const verifyEndpoint = isUpgrade ? '/api/razorpay/verify-upgrade' : '/api/razorpay/verify-payment';
+          const verify = await fetch(verifyEndpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'include',
@@ -164,14 +191,13 @@ function CheckoutInner() {
             {!isUpgrade && <span style={{ fontSize: 15, color: 'var(--muted)' }}>/month</span>}
           </div>
           <p className="app-stat-meta" style={{ marginBottom: 18 }}>
-            <span className="app-badge app-badge-volt">{meta.capUsd}</span>
-            <span style={{ marginLeft: 8 }}>{meta.prsCovered}</span>
+            {isUpgrade ? 'One-time prorated upgrade' : 'Monthly recurring subscription'}
           </p>
           <ul style={{ paddingLeft: 18, color: 'var(--soft)', lineHeight: 1.9, fontSize: 14 }}>
-            <li>Full agentic mode from 0–75% of cap</li>
-            <li>Lite mode from 75–100% of cap (never hard-cuts)</li>
-            <li>Automatic :free model fallback at 100%</li>
-            <li>Server-side HMAC + plan ID + owner verification</li>
+            <li>Full multi-agent reviews &amp; autofixes</li>
+            <li>Smart lite mode at peak usage — never blocked</li>
+            <li>Pause, resume, or cancel anytime</li>
+            <li>Server-side signature &amp; plan verification</li>
           </ul>
         </div>
 
