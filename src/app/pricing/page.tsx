@@ -8,7 +8,7 @@ import { PricingPageRuntime } from '@/components/runtime/PricingPageRuntime';
 export const metadata: Metadata = {
   title: 'Pricing',
   description:
-    'Compare PRIX plans for AI code review on GitHub — Free, Starter, Pro, Pro+, and Team with transparent 30% monthly AI budget caps.',
+    'Compare PRIX plans for AI code review on GitHub — Free, Starter, Pro, Pro+, and Team with monthly usage limits.',
   alternates: { canonical: '/pricing' },
 };
 

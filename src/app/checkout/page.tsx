@@ -4,8 +4,16 @@ import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
-import { PLAN_META, PRICING, UPGRADE_PRICE, fetchDetectedRegion, getUserRegion, type PaidPlan, type Region } from '@/lib/pricing';
-
+import {
+  PLAN_META,
+  PRICING,
+  UPGRADE_PRICE,
+  fetchDetectedRegion,
+  getUserRegion,
+  type PaidPlan,
+  type Region,
+} from '@/lib/pricing';
+import { useAuth } from '@/components/providers/AuthProvider';
 declare global {
   interface Window {
     Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
@@ -28,53 +36,63 @@ function CheckoutInner() {
   const params = useSearchParams();
   const rawPlan = params.get('plan');
   const plan: PaidPlan =
-    rawPlan === 'starter' || rawPlan === 'pro' || rawPlan === 'pro_plus' || rawPlan === 'team'
-      ? rawPlan
-      : 'pro';
+    rawPlan === 'starter' || rawPlan === 'pro' || rawPlan === 'pro_plus' || rawPlan === 'team' ? rawPlan : 'pro';
   const isUpgrade = params.get('upgrade') === 'true' && plan === 'pro';
   const [region, setRegion] = useState<Region>('US');
   const [method, setMethod] = useState<'razorpay' | 'paypal'>('razorpay');
   const [authChecked, setAuthChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    try {
+      setPending(Boolean(sessionStorage.getItem('prix.pending')));
+    } catch {}
+  }, []);
+  const [located, setLocated] = useState(false);
+  const [provider, setProvider] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     const initial = getUserRegion();
     setRegion(initial);
     setMethod(initial === 'IN' ? 'razorpay' : 'paypal');
     // Lock checkout strictly to the user's Geo-IP detected region (ignore `?region=` URL overrides)
-    fetchDetectedRegion().then((detected) => {
+    fetchDetectedRegion(true).then((detected) => {
       if (!active) return;
       setRegion(detected);
       setMethod(detected === 'IN' ? 'razorpay' : 'paypal');
+      setLocated(true);
     });
     return () => {
       active = false;
     };
   }, []);
 
+  const { refresh } = useAuth();
   useEffect(() => {
-    let cancelled = false;
-    fetch('/api/auth/user', { credentials: 'include' })
-      .then(async (res) => {
-        if (!res.ok) throw new Error('unauth');
-        const data = await res.json();
-        if (!data?.authenticated || !data.user) throw new Error('unauth');
-        if (!cancelled) setAuthChecked(true);
+    let active = true;
+    refresh(true)
+      .then((profile) => {
+        if (!active) return;
+        if (!profile) return router.replace('/login?message=auth_required_purchase');
+        setProvider(profile.subscriptionProvider);
+        setAuthChecked(true);
       })
       .catch(() => {
-        if (!cancelled) router.replace('/login?message=auth_required_purchase');
+        if (active) setError('Cannot load your profile. Reload to retry.');
       });
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, [router]);
+  }, [refresh, router]);
 
-  if (!authChecked) {
+  useEffect(() => {
+    if (isUpgrade && (provider === 'paypal' || provider === 'razorpay')) setMethod(provider);
+  }, [isUpgrade, provider, located]);
+  if (!authChecked || !located) {
     return (
       <div className="wrap" style={{ maxWidth: 880 }}>
-        <p className="app-subtitle">Checking your session…</p>
+        <p className="app-subtitle">{error || 'Checking your session…'}</p>
       </div>
     );
   }
@@ -82,6 +100,31 @@ function CheckoutInner() {
   const meta = PLAN_META[plan];
   const priceInfo = PRICING[region][plan];
   const displayPrice = isUpgrade ? UPGRADE_PRICE[region] : priceInfo.display;
+
+  const retryPayment = async () => {
+    setBusy(true);
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('prix.pending') || 'null');
+      if (
+        !saved ||
+        !['/api/razorpay/verify-payment', '/api/razorpay/verify-upgrade'].includes(saved.verifyEndpoint)
+      )
+        throw new Error();
+      const res = await fetch(saved.verifyEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...saved.resp, plan: saved.plan, region: saved.region }),
+      });
+      if (!res.ok || !(await res.json()).success) throw new Error();
+      await refresh(true);
+      sessionStorage.removeItem('prix.pending');
+      router.push('/dashboard?refresh=true');
+    } catch {
+      setError('Could not confirm the last payment. Check Billing before paying again.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const startRazorpay = async () => {
     setBusy(true);
@@ -99,7 +142,7 @@ function CheckoutInner() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ plan, region }),
+        body: JSON.stringify({ plan, region, provider: method }),
       });
       if (res.status === 401) {
         router.push('/login?message=auth_required_purchase');
@@ -112,6 +155,7 @@ function CheckoutInner() {
         return;
       }
 
+      if (isUpgrade && data.provider !== 'razorpay') throw new Error();
       const rzp = new window.Razorpay({
         key: data.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
         subscription_id: data.subscriptionId,
@@ -121,17 +165,31 @@ function CheckoutInner() {
         theme: { color: '#d4f244' },
         handler: async (resp: Record<string, string>) => {
           const verifyEndpoint = isUpgrade ? '/api/razorpay/verify-upgrade' : '/api/razorpay/verify-payment';
-          const verify = await fetch(verifyEndpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ ...resp, plan, region }),
-          });
-          if (verify.ok) {
-            router.push('/dashboard?refresh=true');
-          } else {
-            const vData = await verify.json().catch(() => ({}));
-            setError(vData?.error || 'Payment verification failed.');
+          try {
+            try {
+              sessionStorage.setItem('prix.pending', JSON.stringify({ verifyEndpoint, resp, plan, region }));
+              setPending(true);
+            } catch {}
+            const verify = await fetch(verifyEndpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ ...resp, plan, region }),
+            });
+            if (verify.ok && (await verify.json()).success) {
+              try {
+                sessionStorage.removeItem('prix.pending');
+              } catch {}
+              await refresh(true);
+              router.push('/dashboard?refresh=true');
+            } else {
+              const vData = await verify.json().catch(() => ({}));
+              setError(vData?.error || 'Payment verification failed.');
+              setBusy(false);
+            }
+          } catch {
+            setError('Payment confirmation interrupted. Check Billing before retrying.');
+          } finally {
             setBusy(false);
           }
         },
@@ -153,14 +211,14 @@ function CheckoutInner() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ plan, region }),
+        body: JSON.stringify({ plan, region, provider: method }),
       });
       if (res.status === 401) {
         router.push('/login?message=auth_required_purchase');
         return;
       }
       const data = await res.json();
-      if (!res.ok || !data?.approvalUrl) {
+      if (!res.ok || !data?.approvalUrl || (isUpgrade && data.provider !== 'paypal')) {
         setError(data?.error || 'Failed to start PayPal checkout.');
         setBusy(false);
         return;
@@ -178,7 +236,15 @@ function CheckoutInner() {
         <div>
           <span className="app-eyebrow">Secure Server-Verified Checkout</span>
           <h1 className="app-title">
-            {isUpgrade ? <>Upgrade to <em>Pro</em></> : <>Subscribe to <em>{meta.name}</em></>}
+            {isUpgrade ? (
+              <>
+                Upgrade to <em>Pro</em>
+              </>
+            ) : (
+              <>
+                Subscribe to <em>{meta.name}</em>
+              </>
+            )}
           </h1>
           <p className="app-subtitle">{meta.tagline}</p>
         </div>
@@ -186,7 +252,14 @@ function CheckoutInner() {
           ← Change plan
         </Link>
       </div>
-
+      {isUpgrade && provider === 'paypal' && region === 'IN' && (
+        <p>PayPal upgrades are unavailable in this region. Manage your current subscription in Billing.</p>
+      )}
+      {pending && (
+        <button className="button outline" disabled={busy} onClick={retryPayment}>
+          Retry last Razorpay confirmation
+        </button>
+      )}
       {error && (
         <div className="app-banner app-banner-warn">
           <span>{error}</span>
@@ -201,23 +274,32 @@ function CheckoutInner() {
             {!isUpgrade && <span style={{ fontSize: 15, color: 'var(--muted)' }}>/month</span>}
           </div>
           <p className="app-stat-meta" style={{ marginBottom: 18 }}>
-            {isUpgrade ? 'One-time prorated upgrade' : 'Monthly recurring subscription'}
+            {isUpgrade
+              ? 'One-time Pro access until the current period ends. Your subscription renews as Starter.'
+              : 'Monthly recurring subscription'}
           </p>
           <ul style={{ paddingLeft: 18, color: 'var(--soft)', lineHeight: 1.9, fontSize: 14 }}>
-            <li>Full multi-agent reviews &amp; autofixes</li>
-            <li>Smart lite mode at peak usage — never blocked</li>
+            <li>
+              {plan === 'starter'
+                ? 'Public repository reviews and fixes'
+                : 'Public and private repository reviews'}
+            </li>
+            <li>{meta.prsCovered}</li>
             <li>Pause, resume, or cancel anytime</li>
             <li>Server-side signature &amp; plan verification</li>
           </ul>
         </div>
 
         <div className="app-card">
-          <div className="app-stat-label" style={{ marginBottom: 14 }}>Payment Method</div>
+          <div className="app-stat-label" style={{ marginBottom: 14 }}>
+            Payment Method
+          </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
             <button
               type="button"
               className={`button ${method === 'razorpay' ? 'primary' : 'outline'}`}
               style={{ justifyContent: 'space-between' }}
+              disabled={busy || (isUpgrade && provider !== 'razorpay')}
               onClick={() => setMethod('razorpay')}
             >
               <span>Razorpay (UPI / Cards / Netbanking)</span>
@@ -227,7 +309,7 @@ function CheckoutInner() {
               type="button"
               className={`button ${method === 'paypal' ? 'primary' : 'outline'}`}
               style={{ justifyContent: 'space-between', opacity: region === 'IN' ? 0.5 : 1 }}
-              disabled={region === 'IN'}
+              disabled={busy || region === 'IN' || (isUpgrade && provider !== 'paypal')}
               onClick={() => setMethod('paypal')}
             >
               <span>PayPal {region === 'IN' ? '(Unavailable in IN)' : '(International)'}</span>
@@ -239,10 +321,12 @@ function CheckoutInner() {
             type="button"
             className="button dark"
             style={{ width: '100%', justifyContent: 'center' }}
-            disabled={busy}
+            disabled={busy || (isUpgrade && (provider !== method || (provider === 'paypal' && region === 'IN')))}
             onClick={method === 'razorpay' ? startRazorpay : startPayPal}
           >
-            {busy ? 'Opening secure checkout…' : `Pay ${displayPrice} with ${method === 'razorpay' ? 'Razorpay' : 'PayPal'}`}
+            {busy
+              ? 'Opening secure checkout…'
+              : `Pay ${displayPrice} with ${method === 'razorpay' ? 'Razorpay' : 'PayPal'}`}
           </button>
 
           <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 14, lineHeight: 1.5 }}>
@@ -257,7 +341,13 @@ function CheckoutInner() {
 export default function CheckoutPage() {
   return (
     <AppShell>
-      <Suspense fallback={<div className="wrap"><p className="app-subtitle">Loading checkout…</p></div>}>
+      <Suspense
+        fallback={
+          <div className="wrap">
+            <p className="app-subtitle">Loading checkout…</p>
+          </div>
+        }
+      >
         <CheckoutInner />
       </Suspense>
     </AppShell>

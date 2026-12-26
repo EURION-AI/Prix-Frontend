@@ -12,11 +12,12 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { mapCountryToRegion } from '@/lib/pricing';
 import { isAllowedProxyPath } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 
-const UPSTREAM_TIMEOUT_MS = 15_000;
+const UPSTREAM_TIMEOUT_MS = 35_000;
 
 const FORWARDED_REQUEST_HEADERS = [
   'content-type',
@@ -49,15 +50,13 @@ function appendSetCookies(from: Headers, to: Headers): void {
       return;
     }
   }
-  const single = from.get('set-cookie');
-  if (single) {
-    to.set('set-cookie', single);
-  }
+  const combined = from.get('set-cookie');
+  for (const cookie of combined?.split(/,(?=\s*[^;,=\s]+=)/) ?? []) to.append('set-cookie', cookie.trim());
 }
 
 async function handleProxy(
   req: NextRequest,
-  context: { params: Promise<{ path: string[] }> }
+  context: { params: Promise<{ path: string[] }> },
 ): Promise<NextResponse> {
   const { path } = await context.params;
   if (!isAllowedProxyPath(path)) {
@@ -66,10 +65,7 @@ async function handleProxy(
 
   const backendUrl = getBackendUrl();
   if (!backendUrl) {
-    return NextResponse.json(
-      { error: 'Backend service URL is not configured.' },
-      { status: 503 }
-    );
+    return NextResponse.json({ error: 'Backend service URL is not configured.' }, { status: 503 });
   }
 
   const target = new URL(`${backendUrl}/api/${path.join('/')}`);
@@ -83,11 +79,23 @@ async function handleProxy(
     if (val) headers.set(name, val);
   }
 
+  // Next can normalize the loopback host or expose the internal reverse proxy origin.
+  const publicOrigin = new URL(
+    process.env.PRIX_PUBLIC_ORIGIN || process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin,
+  ).origin;
   const apiSecret = process.env.PRIX_API_SECRET;
   if (apiSecret) {
     headers.set('authorization', `Bearer ${apiSecret}`);
   }
-
+  const country =
+    process.env.VERCEL === '1'
+      ? req.headers.get('x-vercel-ip-country')
+      : process.env.PRIX_TRUST_CLOUDFLARE === 'true'
+        ? req.headers.get('cf-ipcountry')
+        : null;
+  headers.set('x-prix-region', mapCountryToRegion(country?.trim().toUpperCase() || 'US'));
+  if (req.method === 'POST' && !path.includes('webhook') && req.headers.get('origin') !== publicOrigin)
+    return NextResponse.json({ error: 'Invalid origin' }, { status: 403 });
   const method = req.method.toUpperCase();
   const hasBody = method !== 'GET' && method !== 'HEAD';
   const body = hasBody ? await req.arrayBuffer() : undefined;
@@ -103,20 +111,44 @@ async function handleProxy(
 
     const location = upstream.headers.get('location');
     if (upstream.status >= 300 && upstream.status < 400 && location) {
-      const redirectRes = NextResponse.redirect(location, upstream.status);
+      const dest = new URL(location, publicOrigin);
+      if (dest.origin !== publicOrigin && dest.origin !== 'https://github.com')
+        return NextResponse.json({ error: 'Unexpected redirect' }, { status: 502 });
+      const redirectRes = NextResponse.redirect(dest, upstream.status);
       appendSetCookies(upstream.headers, redirectRes.headers);
       return redirectRes;
     }
 
-    const resBody = await upstream.arrayBuffer();
+    const resBody = upstream.ok ? await upstream.arrayBuffer() : null;
     const resHeaders = new Headers();
     const upContentType = upstream.headers.get('content-type');
     if (upContentType) resHeaders.set('content-type', upContentType);
-    const cacheControl = upstream.headers.get('cache-control');
-    if (cacheControl) resHeaders.set('cache-control', cacheControl);
+    resHeaders.set('cache-control', 'private, no-store');
 
     appendSetCookies(upstream.headers, resHeaders);
-
+    if (!upstream.ok) {
+      const id = crypto.randomUUID();
+      console.warn('API request failed', { id, route: path.join('/'), status: upstream.status });
+      const json = await upstream.json().catch(() => null);
+      const install =
+        json?.code === 'app_not_installed' &&
+        typeof json.installUrl === 'string' &&
+        json.installUrl.startsWith('https://github.com/');
+      resHeaders.set('content-type', 'application/json');
+      return new NextResponse(
+        JSON.stringify({
+          error:
+            upstream.status === 401
+              ? 'Please sign in again.'
+              : upstream.status === 409
+                ? 'Request conflicts with current state. Refresh and retry.'
+                : 'Request failed. Please retry.',
+          requestId: id,
+          ...(install ? { code: json.code, installUrl: json.installUrl } : {}),
+        }),
+        { status: upstream.status, headers: resHeaders },
+      );
+    }
     return new NextResponse(resBody, {
       status: upstream.status,
       headers: resHeaders,
@@ -124,15 +156,9 @@ async function handleProxy(
   } catch (err: unknown) {
     const errName = err instanceof Error ? err.name : '';
     if (errName === 'TimeoutError' || errName === 'AbortError') {
-      return NextResponse.json(
-        { error: 'PRIX backend timed out. Please retry.' },
-        { status: 504 }
-      );
+      return NextResponse.json({ error: 'PRIX backend timed out. Please retry.' }, { status: 504 });
     }
-    return NextResponse.json(
-      { error: 'Unable to reach PRIX backend service.' },
-      { status: 502 }
-    );
+    return NextResponse.json({ error: 'Unable to reach PRIX backend service.' }, { status: 502 });
   }
 }
 

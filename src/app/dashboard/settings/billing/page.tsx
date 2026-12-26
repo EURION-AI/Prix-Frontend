@@ -6,27 +6,9 @@ import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
 import { PLAN_META, PRICING, UPGRADE_PRICE, fetchDetectedRegion, getUserRegion, type PaidPlan, type PlanTier, type Region } from '@/lib/pricing';
 
-type SubscriptionStatus =
-  | 'none'
-  | 'pending'
-  | 'active'
-  | 'paused'
-  | 'past_due'
-  | 'cancel_at_period_end'
-  | 'cancelled'
-  | 'halted'
-  | 'expired';
-
-interface UserBilling {
-  plan: PlanTier;
-  subscriptionId: string | null;
-  subscriptionProvider: string | null;
-  subscriptionStatus?: SubscriptionStatus;
-  cancelAtPeriodEnd?: boolean;
-  pausedAt?: string | null;
-  lastPaymentError?: string | null;
-  planExpiresAt: string | null;
-}
+import {useAuth,type AuthUser} from '@/components/providers/AuthProvider';
+type UserBilling=AuthUser;
+type SubscriptionStatus=AuthUser['subscriptionStatus'];
 
 const STATUS_LABELS: Record<SubscriptionStatus, string> = {
   none: 'No subscription',
@@ -48,19 +30,12 @@ export default function BillingSettingsPage() {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
 
-  const load = useCallback(async () => {
-    const res = await fetch('/api/auth/user', { credentials: 'include' });
-    if (!res.ok) {
-      router.replace('/login');
-      return;
-    }
-    const data = await res.json();
-    if (!data?.authenticated || !data.user) {
-      router.replace('/login');
-      return;
-    }
-    setUser(data.user);
-  }, [router]);
+  const {refresh}=useAuth();
+  const load=useCallback(async()=>{
+    const current=await refresh(true);
+    if(!current) return router.replace('/login');
+    setUser(current);
+  },[refresh,router]);
 
   useEffect(() => {
     let active = true;
@@ -68,7 +43,7 @@ export default function BillingSettingsPage() {
     fetchDetectedRegion().then((detected) => {
       if (active) setRegion(detected);
     });
-    load().catch(() => router.replace('/login'));
+    load().catch(()=>setNotice({kind:'warn',text:'Unable to load billing. Reload to retry.'}));
     return () => {
       active = false;
     };
@@ -124,7 +99,7 @@ export default function BillingSettingsPage() {
   if (!user) {
     return (
       <AppShell>
-        <div className="wrap"><p className="app-subtitle">Loading billing…</p></div>
+        <div className="wrap"><p className="app-subtitle">{notice?.text||'Loading billing…'}</p></div>
       </AppShell>
     );
   }
@@ -136,7 +111,7 @@ export default function BillingSettingsPage() {
   const status: SubscriptionStatus = user.subscriptionStatus || (user.subscriptionId ? 'active' : 'none');
   const expiresLabel = user.planExpiresAt ? new Date(user.planExpiresAt).toLocaleDateString() : null;
   const isPeriodActive = !user.planExpiresAt || new Date(user.planExpiresAt).getTime() > Date.now();
-  const isBlockingSub = Boolean(user.subscriptionId) && ['active', 'paused', 'past_due'].includes(status) && isPeriodActive;
+  const isBlockingSub=(Boolean(user.subscriptionId)&&['pending','active','paused','past_due'].includes(status))||Boolean(user.planExpiresAt&&isPeriodActive);
   const canPause = hasManagedProvider && status === 'active';
   const canResume = hasManagedProvider && status === 'paused';
   const canCancel = hasManagedProvider && ['active', 'paused', 'past_due'].includes(status);
@@ -187,8 +162,9 @@ export default function BillingSettingsPage() {
             {status !== 'none' && <span className={badgeClass}>{STATUS_LABELS[status]}</span>}
           </div>
           <p className="app-stat-meta">
-            {provider ? `Billed via ${provider}` : 'No recurring charge'}
-            {expiresLabel ? ` · ${user.cancelAtPeriodEnd || status === 'cancelled' || status === 'halted' ? 'Access ends' : 'Renews'} ${expiresLabel}` : ''}
+            {hasManagedProvider ? `Billed via ${provider}` : 'No recurring charge'}
+            {user.renewalPlan && user.renewalPlan!==user.plan && status==='active' && <> · Next plan {PLAN_META[user.renewalPlan].name}</>}
+            {expiresLabel ? ` · ${user.cancelAtPeriodEnd || status==='paused'||provider==='reward'||status === 'cancelled' || status === 'halted' ? 'Access ends' : 'Renews'} ${expiresLabel}` : ''}
           </p>
 
           {hasManagedProvider && (canPause || canResume || canCancel) && (
@@ -251,17 +227,17 @@ export default function BillingSettingsPage() {
 
           {(status === 'cancel_at_period_end' || status === 'cancelled' || status === 'halted') && expiresLabel && (
             <p className="app-stat-meta" style={{ marginTop: 14 }}>
-              Your subscription will not renew automatically. You can start a new plan anytime below — any remaining days are preserved.
+              Your subscription ends on {expiresLabel}. You can subscribe again when the paid period ends.
             </p>
           )}
         </div>
 
-        {user.plan === 'starter' && (
+        {user.plan === 'starter' && hasManagedProvider && status==='active' && (
           <div className="app-banner">
             <div>
               <strong>One-time Starter → Pro Upgrade ({UPGRADE_PRICE[region]})</strong>
               <div style={{ fontSize: 13, color: 'var(--soft)' }}>
-                Unlock private repositories, priority review queues, and deeper multi-agent analysis.
+                Pro access lasts until the current period ends. Starter renews on your existing schedule.
               </div>
             </div>
             <Link className="button primary small" href={`/checkout?plan=pro&upgrade=true&region=${region}`}>
@@ -285,7 +261,7 @@ export default function BillingSettingsPage() {
                   <span className="app-badge app-badge-green">Current plan</span>
                 ) : isBlockingSub ? (
                   <span className="app-badge" title="Cancel your current subscription first to prevent double billing">
-                    Cancel current plan to switch
+                    {user.cancelAtPeriodEnd?'Available after this period':'Cancel current plan to switch'}
                   </span>
                 ) : (
                   <Link className="button dark small" href={`/checkout?plan=${p}&region=${region}`}>

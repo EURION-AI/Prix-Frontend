@@ -1,7 +1,8 @@
 'use client';
 
+import {useAuth} from '@/components/providers/AuthProvider';
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
 
@@ -16,6 +17,8 @@ interface AffiliateStats {
     starter: { requiredReferrals: number };
     pro: { requiredReferrals: number };
   };
+  hasMore: boolean;
+  nextCursor: string | null;
   referrals: Array<{
     referred_username: string;
     has_purchased: boolean;
@@ -26,24 +29,37 @@ interface AffiliateStats {
 
 export default function AffiliatePage() {
   const router = useRouter();
+  const {refresh}=useAuth();
   const [stats, setStats] = useState<AffiliateStats | null>(null);
   const [copied, setCopied] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
 
-  const load = useCallback(async () => {
-    const res = await fetch('/api/affiliate/stats', { credentials: 'include' });
-    if (res.status === 401) {
-      router.replace('/login');
-      return;
-    }
-    if (res.ok) {
-      setStats(await res.json());
+  const generation = useRef(0);
+  const [loading, setLoading] = useState(false);
+  const load = useCallback(async (cursor = '') => {
+    const request = ++generation.current;
+    setLoading(true);
+    try {
+      const res = await fetch('/api/affiliate/stats' +
+        (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), { credentials: 'include' });
+      if (request !== generation.current) return;
+      if (res.status === 401) {
+        router.replace('/login');
+        return;
+      }
+      if (!res.ok) throw new Error();
+      const data: AffiliateStats = await res.json();
+      if (request !== generation.current) return;
+      setStats(prev => cursor && prev ? { ...data, referrals: [...prev.referrals, ...data.referrals] } : data);
+    } finally {
+      if (request === generation.current) setLoading(false);
     }
   }, [router]);
 
   useEffect(() => {
-    load().catch(() => {});
+    load().catch(() => setNotice({kind:'warn',text:'Unable to load referrals. Reload to retry.'}));
+    return () => { generation.current++; };
   }, [load]);
 
   const refUrl = stats
@@ -52,7 +68,7 @@ export default function AffiliatePage() {
 
   const copyLink = async () => {
     if (!refUrl) return;
-    await navigator.clipboard.writeText(refUrl);
+    try{await navigator.clipboard.writeText(refUrl);}catch{return setNotice({kind:'warn',text:'Copy the link manually.'});}
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
@@ -72,14 +88,15 @@ export default function AffiliatePage() {
         setNotice({ kind: 'warn', text: data?.error || 'Could not claim reward.' });
       } else {
         setNotice({ kind: 'ok', text: `Reward claimed! Your ${plan.toUpperCase()} tier is now applied.` });
-        await load();
+        await Promise.all([load(),refresh(true)]);
       }
-    } finally {
+    } catch {setNotice({kind:'warn',text:'Check your reward status and retry.'});} finally {
       setClaiming(false);
     }
   };
 
   if (!stats) {
+    if(notice)return <AppShell><p>{notice.text}</p></AppShell>;
     return (
       <AppShell>
         <div className="wrap">
@@ -195,6 +212,7 @@ export default function AffiliatePage() {
 
         <div className="app-card">
           <div className="app-stat-label" style={{ marginBottom: 12 }}>Referrals</div>
+          {stats.nextCursor && <button disabled={loading} onClick={()=>load(stats.nextCursor!).catch(()=>setNotice({kind:'warn',text:'Retry loading referrals.'}))}>Load older referrals</button>}
           {stats.referrals.length === 0 ? (
             <p className="app-subtitle">No referrals yet. Share your link to start earning!</p>
           ) : (

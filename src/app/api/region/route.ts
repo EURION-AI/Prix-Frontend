@@ -8,19 +8,15 @@ export const dynamic = 'force-dynamic';
  * Zero external API calls, zero latency, and cannot be overridden via URL query string.
  */
 export async function GET(req: NextRequest): Promise<NextResponse> {
-  const country =
-    req.headers.get('x-vercel-ip-country') ||
-    req.headers.get('cf-ipcountry') ||
-    req.headers.get('x-country-code') ||
-    '';
-
+  const country = (process.env.VERCEL === '1' ? req.headers.get('x-vercel-ip-country')
+    : process.env.PRIX_TRUST_CLOUDFLARE === 'true' ? req.headers.get('cf-ipcountry') : null) || '';
   const normalized = country.trim().toUpperCase();
   const hasGeo = /^[A-Z]{2}$/.test(normalized) && normalized !== 'XX' && normalized !== 'T1';
 
   return NextResponse.json(
     {
       country: hasGeo ? normalized : null,
-      region: hasGeo ? mapCountryToRegion(normalized) : null,
+      region: hasGeo ? mapCountryToRegion(normalized) : 'US',
       source: hasGeo ? 'geo' : 'fallback',
     },
     {

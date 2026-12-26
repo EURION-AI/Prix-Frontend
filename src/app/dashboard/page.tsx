@@ -21,7 +21,7 @@ interface RepoItem {
 function DashboardInner() {
   const router = useRouter();
   const params = useSearchParams();
-  const { refresh: refreshAuth } = useAuth();
+  const { refresh: refreshAuth, logout: signOut } = useAuth();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [repos, setRepos] = useState<RepoItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,16 +37,21 @@ function DashboardInner() {
   const [recheckingModal, setRecheckingModal] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
+  const requestEpoch=useRef(0);
   const loadUserAndRepos = useCallback(async (force = false): Promise<RepoItem[]> => {
+    const epoch=++requestEpoch.current;
     const profile = await refreshAuth(force);
+    if(epoch!==requestEpoch.current)return [];
     if (!profile) {
       router.replace('/login');
       return [];
     }
 
-    const repoRes = await fetch('/api/github/repos', { credentials: 'include' });
+    const repoRes = await fetch('/api/github/repos', { method:'POST', credentials: 'include' });
+    if(epoch!==requestEpoch.current)return [];
     if (repoRes.ok) {
       const repoData = await repoRes.json();
+      if(epoch!==requestEpoch.current)return [];
       const loadedRepos: RepoItem[] = Array.isArray(repoData?.repos) ? repoData.repos : [];
       setRepos(loadedRepos);
       if (repoData?.installUrl) {
@@ -68,23 +73,16 @@ function DashboardInner() {
     }
 
     setUser(profile);
+    if (repoRes.status === 401) {await signOut(); router.replace('/login');}
+    else setMessage({kind:'warn', text:'GitHub unavailable. Please retry.'});
     return [];
-  }, [refreshAuth, router]);
+  }, [refreshAuth, router, signOut]);
 
   useEffect(() => {
     let active = true;
     const init = async () => {
       try {
-        const instId = params.get('installation_id');
-        if (instId) {
-          await fetch('/api/github/mount', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ installationId: Number(instId) }),
-          });
-        }
-        if (active) await loadUserAndRepos();
+        if (active) await loadUserAndRepos(params.get('refresh')==='true');
       } catch {
         if (active) setMessage({ kind: 'warn', text: 'Failed to load dashboard data.' });
       } finally {
@@ -94,6 +92,7 @@ function DashboardInner() {
     init();
     return () => {
       active = false;
+      requestEpoch.current++;
     };
   }, [loadUserAndRepos, params]);
 
@@ -105,7 +104,7 @@ function DashboardInner() {
       const now = Date.now();
       if (document.visibilityState === 'visible' && !loading && now - lastFocusCheckRef.current > 5000) {
         lastFocusCheckRef.current = now;
-        void loadUserAndRepos(true);
+      void loadUserAndRepos(true).catch(() => setMessage({kind:'warn',text:'Refresh failed. Please retry.'}));
       }
     };
     window.addEventListener('focus', onFocus);
@@ -114,18 +113,19 @@ function DashboardInner() {
 
   const checkInstallation = async () => {
     setMessage(null);
-    const res = await fetch('/api/github/discover-installation', { credentials: 'include' });
-    const data = await res.json();
+    const res = await fetch('/api/github/discover-installation', { method:'POST', credentials: 'include' }).catch(()=>null);
+    const data = await res?.json().catch(()=>null);
+    if (!res?.ok || !data) return setMessage({kind:'warn',text:'Unable to check GitHub. Please retry.'});
     if (data?.found) {
       setMessage({ kind: 'ok', text: 'GitHub App connected successfully.' });
-      await loadUserAndRepos(true);
+      await loadUserAndRepos(true).catch(()=>setMessage({kind:'warn',text:'Unable to refresh repositories.'}));
     } else {
       setMessage({ kind: 'warn', text: 'GitHub App installation not found yet. Install it first and retry.' });
     }
   };
 
   const toggleRepo = async (repo: RepoItem) => {
-    if (!user) return;
+    if (!user || busyRepo) return;
     const isSelected = user.selectedRepos.includes(repo.full_name);
     const action = isSelected ? 'remove' : 'add';
 
@@ -156,7 +156,9 @@ function DashboardInner() {
         setMessage({ kind: 'warn', text: data?.error || 'Could not update repository.' });
         return;
       }
-      setUser({ ...user, selectedRepos: data.selectedRepos || [] });
+      requestEpoch.current++;
+      setUser(current=>current?.githubId===user.githubId?{ ...current, selectedRepos: data.selectedRepos || [] }:current);
+      void refreshAuth(true).catch(()=>setMessage({kind:'warn',text:'Selection saved. Refresh to sync your profile.'}));
     } catch {
       setMessage({ kind: 'warn', text: 'Network error while updating repository.' });
     } finally {
@@ -180,13 +182,14 @@ function DashboardInner() {
           `Still waiting for GitHub App access on ${installModalRepo.full_name}. Save your changes on GitHub and click Recheck.`
         );
       }
-    } finally {
+    } catch {setModalError('Retry the GitHub check.');} finally {
       setRecheckingModal(false);
     }
   };
 
   const logout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    try { requestEpoch.current++; await signOut(); setRepos([]); setUser(null); }
+    catch { return setMessage({kind:'warn',text:'Sign out failed. Retry.'}); }
     router.replace('/');
   };
 
@@ -210,13 +213,13 @@ function DashboardInner() {
   if (loading || !user) {
     return (
       <div className="wrap">
-        <p className="app-subtitle">Loading your workspace…</p>
+        <p className="app-subtitle">{message?.text || 'Loading your workspace…'}</p>
       </div>
     );
   }
 
   const meta = PLAN_META[user.plan] || PLAN_META.free;
-  const repoLimitLabel = user.plan === 'free' ? `${user.selectedRepos.length} / ${FREE_MAX_REPOS}` : `${user.selectedRepos.length} / ∞`;
+  const repoLimitLabel = user.plan === 'free' ? `${Math.min(user.selectedRepos.length,FREE_MAX_REPOS)} / ${FREE_MAX_REPOS}` : `${user.selectedRepos.length} / ∞`;
 
   return (
     <div className="wrap">
@@ -280,7 +283,7 @@ function DashboardInner() {
           </div>
           <div className="app-stat-meta" style={{ marginBottom: 6 }}>
             {user.planExpiresAt
-              ? `${user.subscriptionProvider ? 'Renews' : 'Expires'} ${new Date(user.planExpiresAt).toLocaleDateString()}`
+              ? `${user.subscriptionId && user.subscriptionStatus==='active'&&!user.cancelAtPeriodEnd ? 'Renews' : 'Expires'} ${new Date(user.planExpiresAt).toLocaleDateString()}`
               : 'Monthly cycle'}
           </div>
           <UsageMeter user={user} compact />
@@ -338,12 +341,18 @@ function DashboardInner() {
           </button>
         </div>
 
+        {user.selectedRepos.filter(name=>!repos.some(r=>r.full_name===name)).map(name=>
+          <div key={name} className="app-repo-row"><span>{name} · Saved, unavailable</span>
+            <button className="button outline small" disabled={Boolean(busyRepo)}
+              onClick={()=>toggleRepo({id:0,name,full_name:name,private:false,updated_at:'',appInstalled:false})}>Remove selection</button>
+          </div>)}
         {filteredRepos.length === 0 ? (
           <p className="app-subtitle">No repositories match your filter yet.</p>
         ) : (
           <div className="app-repo-list">
             {filteredRepos.map((repo) => {
               const selected = user.selectedRepos.includes(repo.full_name);
+              const inactive=user.plan==='free' && user.selectedRepos.indexOf(repo.full_name)>=FREE_MAX_REPOS;
               const missingApp = repo.appInstalled === false;
               return (
                 <div key={repo.id} className={`app-repo-row${selected ? ' selected' : ''}`}>
@@ -353,6 +362,7 @@ function DashboardInner() {
                       <span className={`app-badge ${repo.private ? '' : 'app-badge-green'}`}>
                         {repo.private ? 'Private' : 'Public'}
                       </span>
+                      {inactive&&<span>Saved, inactive on Free</span>}
                       {missingApp && (
                         <span
                           className="app-badge"
@@ -373,7 +383,7 @@ function DashboardInner() {
                   <button
                     type="button"
                     className={`button small ${selected ? 'outline' : missingApp ? 'outline' : 'dark'}`}
-                    disabled={busyRepo === repo.full_name}
+                    disabled={Boolean(busyRepo)}
                     onClick={() => toggleRepo(repo)}
                     style={
                       missingApp && !selected

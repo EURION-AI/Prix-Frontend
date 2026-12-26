@@ -77,16 +77,13 @@ describe('Frontend Security & Architecture Checks', () => {
     assert.match(header, /toggleTheme/);
   });
 
-  it('Pricing aligns strictly to the 30% AI budget-cap tiers', () => {
+  it('exposes retail prices without internal budgets',()=>{
     const pricing = readText('src/lib/pricing.ts');
     assert.match(pricing, /starter:.*299/);
     assert.match(pricing, /pro:.*599/);
     assert.match(pricing, /pro_plus:.*899/);
     assert.match(pricing, /team:.*1900/);
-    assert.match(pricing, /\$0\.90 AI cap/);
-    assert.match(pricing, /\$1\.80 AI cap/);
-    assert.match(pricing, /\$2\.70 AI cap/);
-    assert.match(pricing, /\$5\.70 AI cap/);
+    assert.doesNotMatch(pricing,/\$[0-9.]+ AI cap/);
   });
 
   it('All migrated SaaS, community, and legal pages exist', () => {

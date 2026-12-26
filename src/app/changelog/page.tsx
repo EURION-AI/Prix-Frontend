@@ -14,10 +14,10 @@ const RELEASES = [
   {
     version: 'v2.3',
     date: 'December 2026',
-    title: '30% Monthly AI Budget Caps & Graceful Degradation',
+    title: 'Adaptive AI usage',
     items: [
       'Introduced 5 transparent tiers: Free ($0), Starter ($2.99), Pro ($5.99), Pro+ ($8.99), and Team ($19.00).',
-      'Added automatic 3-stage protection: full agentic (0–75%), lite mode (75–100%), and :free model fallback (100%).',
+      'Added lite and standard processing as usage approaches the monthly allowance.',
     ],
   },
   {

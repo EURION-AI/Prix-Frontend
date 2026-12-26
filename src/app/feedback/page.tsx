@@ -24,7 +24,7 @@ export default function FeedbackPage() {
         body: JSON.stringify({ name, email, rating, message }),
       });
       const data = await res.json();
-      if (!res.ok) {
+      if (!res.ok || !data?.success || !data.delivered) {
         setError(data?.error || 'Could not send feedback.');
       } else {
         setDone('Thanks for the feedback! Our team reads every note.');

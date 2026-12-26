@@ -24,30 +24,15 @@ describe('Pricing & 30% AI Budget-Cap Invariants (Runtime)', () => {
       assert.ok(PLAN_LIMITS[tier] > prevLimit, `Non-increasing limit for ${tier}`);
       prevLimit = PLAN_LIMITS[tier];
     }
-    assert.equal(PLAN_LIMITS.free, 30);
+    assert.equal(PLAN_LIMITS.free, 15);
     assert.equal(PLAN_LIMITS.starter, 450);
     assert.equal(PLAN_LIMITS.pro, 1000);
     assert.equal(PLAN_LIMITS.pro_plus, 1500);
     assert.equal(PLAN_LIMITS.team, 3000);
   });
 
-  it('keeps USD AI caps strictly <= 30.2% of plan price and positive for paid tiers', () => {
-    const expectedCaps = {
-      free: 0,
-      starter: 0.9,
-      pro: 1.8,
-      pro_plus: 2.7,
-      team: 5.7,
-    };
-
-    assert.ok(PLAN_META.free.capUsd.includes('$0.00'));
-    for (const tier of PAID_TIERS) {
-      const priceUsd = PRICING.US[tier].price / 100;
-      const cap = expectedCaps[tier];
-      assert.ok(PLAN_META[tier].capUsd.includes(`$${cap.toFixed(2)}`), `Cap label mismatch for ${tier}`);
-      const ratio = cap / priceUsd;
-      assert.ok(ratio > 0.29 && ratio <= 0.302, `${tier} AI cap ratio out of bounds: ${ratio}`);
-    }
+  it('keeps internal spend and model names out of plan labels',()=>{
+    for(const meta of Object.values(PLAN_META)) assert.doesNotMatch(JSON.stringify(meta), /AI cap|OpenRouter|:free|\$[0-9]|30%/i)
   });
 
   it('has strictly monotonically increasing prices across all regions and valid upgrade labels', () => {

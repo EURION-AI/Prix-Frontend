@@ -5,7 +5,7 @@ const ROWS = [
   ['Starting price', '$0 Free · $2.99 Starter', '$12–$30+/seat/mo', 'Manual engineer hours'],
   ['Multi-agent specialists', 'Yes (bug, security, perf)', 'Single pass', 'Depends on reviewer'],
   ['Downstream impact map', 'Yes (export blast radius)', 'Limited', 'Manual grep'],
-  ['Hard budget cap protection', 'Yes (30% cap + :free fallback)', 'No', 'N/A'],
+  ['Hard budget cap protection', 'Yes, adaptive processing', 'No', 'N/A'],
   ['Self-hosted / BYO OpenRouter', 'Yes', 'Rarely', 'N/A'],
   ['PR turnaround time', 'Seconds', 'Minutes', 'Hours / days'],
 ];
@@ -18,7 +18,7 @@ export default function ComparePage() {
           <div>
             <span className="app-eyebrow">Comparison</span>
             <h1 className="app-title">Why teams pick <em>PRIX</em></h1>
-            <p className="app-subtitle">Agentic depth with predictable 30% budget-cap economics.</p>
+            <p className="app-subtitle">Agentic depth with monthly plan allowances.</p>
           </div>
           <Link className="button primary small" href="/pricing">See plans</Link>
         </div>

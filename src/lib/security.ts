@@ -14,8 +14,6 @@ const ALLOWED_PROXY_PREFIXES = [
   'github/discover-installation',
   'github/validate-installation',
   'github/select-repo',
-  'github/mount',
-  'github/toggle-install',
   'razorpay/checkout',
   'razorpay/verify-payment',
   'razorpay/verify-upgrade',

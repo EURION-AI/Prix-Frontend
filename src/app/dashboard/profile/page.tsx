@@ -38,8 +38,8 @@ export default function ProfilePage() {
     setSigningOut(true);
     try {
       await logout();
-    } finally {
       router.replace('/login');
+    } catch { setSigningOut(false); window.alert('Could not sign out. Please retry.');
     }
   };
 

@@ -125,39 +125,39 @@ export const PLAN_META: Record<
 > = {
   free: {
     name: 'Free',
-    capUsd: '$0.00 AI cap',
-    prsCovered: '15–30 PRs/mo',
-    tagline: 'Free models only (:free OpenRouter routing). Zero cost, zero risk.',
+    capUsd: 'Adaptive AI usage',
+    tagline: 'Public repositories with standard reviews.',
+    prsCovered: '15 reviews/month, 5/day',
   },
   starter: {
     name: 'Starter',
-    capUsd: '$0.90 AI cap (30%)',
-    prsCovered: '~117–409 PRs/mo',
+    capUsd: 'Adaptive AI usage',
+    prsCovered: '400 reviews and fixes, 50 plans/month',
     tagline: 'For solo developers shipping daily with agentic PR reviews.',
   },
   pro: {
     name: 'Pro',
-    capUsd: '$1.80 AI cap (30%)',
-    prsCovered: '~234–818 PRs/mo',
+    capUsd: 'Adaptive AI usage',
+    prsCovered: '1,000 operations/month',
     tagline: 'Full multi-agent reviews + private repos + smart auto-degradation.',
     featured: true,
   },
   pro_plus: {
     name: 'Pro+',
-    capUsd: '$2.70 AI cap (30%)',
-    prsCovered: '~351–1,227 PRs/mo',
+    capUsd: 'Adaptive AI usage',
+    prsCovered: '1,500 operations/month',
     tagline: 'For power builders running high-volume repositories and autofixes.',
   },
   team: {
     name: 'Team',
-    capUsd: '$5.70 AI cap (30%)',
-    prsCovered: '~740–2,591 PRs/mo',
+    capUsd: 'Adaptive AI usage',
+    prsCovered: '3,000 operations/month',
     tagline: 'Shared engineering teams with high AI budget headroom.',
   },
 };
 
 export const PLAN_LIMITS: Record<PlanTier, number> = {
-  free: 30,
+  free: 15,
   starter: 450,
   pro: 1000,
   pro_plus: 1500,
@@ -272,10 +272,10 @@ let inflightRegionPromise: Promise<Region> | null = null;
 
 /**
  * Fetches the user's real Geo-IP region from `/api/region` (Vercel `x-vercel-ip-country`),
- * falling back to `getUserRegion()` only when no edge geo header is present (e.g. localhost).
+ * using the same US fallback as the backend proxy.
  */
-export async function fetchDetectedRegion(): Promise<Region> {
-  if (cachedDetectedRegion) return cachedDetectedRegion;
+export async function fetchDetectedRegion(force=false): Promise<Region> {
+  if (!force && cachedDetectedRegion) return cachedDetectedRegion;
   if (inflightRegionPromise) return inflightRegionPromise;
 
   inflightRegionPromise = (async () => {
@@ -284,7 +284,7 @@ export async function fetchDetectedRegion(): Promise<Region> {
       if (res.ok) {
         const data = await res.json();
         if (
-          data?.source === 'geo' &&
+          data &&
           typeof data?.region === 'string' &&
           Object.prototype.hasOwnProperty.call(PRICING, data.region)
         ) {
@@ -293,11 +293,9 @@ export async function fetchDetectedRegion(): Promise<Region> {
         }
       }
     } catch {
-      // fall through to timezone/locale fallback
+      // Match the proxy fallback.
     }
-    const fallback = getUserRegion();
-    cachedDetectedRegion = fallback;
-    return fallback;
+    return 'US';
   })().finally(() => {
     inflightRegionPromise = null;
   });

@@ -3,48 +3,38 @@
 import type { AuthUser } from '@/components/providers/AuthProvider';
 
 export function computeUsagePercent(user: AuthUser): number {
-  const capUsd = Number(user.aiBudgetCapUsd || 0);
-  const spendUsd = Math.max(0, Number(user.aiSpendUsd || 0));
-
-  if (capUsd > 0) {
-    return Math.min(100, Math.round((spendUsd / capUsd) * 100));
-  }
-
-  const limit = Math.max(1, Number(user.usageLimitCap || 30));
-  const reviewed = Math.max(0, Number(user.prsReviewed || 0));
-  return Math.min(100, Math.round((reviewed / limit) * 100));
+  return Math.min(100, Math.max(0, user.usagePercent || 0));
 }
 
-export function UsageMeter({
-  user,
-  compact = false,
-}: {
-  user: AuthUser;
-  compact?: boolean;
-}) {
+export function UsageMeter({ user, compact = false }: { user: AuthUser; compact?: boolean }) {
   const pct = computeUsagePercent(user);
-  const remaining = Math.max(0, 100 - pct);
+  const category = user.plan === 'free' ? 'reviews' : user.plan === 'starter' ? 'reviews and fixes' : 'operations';
 
-  const isExhausted = pct >= 100;
-  const isLite = !isExhausted && pct >= 75;
+  const isExhausted = pct >= 100 || (user.plan === 'free' && user.dailyReviews >= 5);
+  const isLite = user.usageMode === 'lite';
 
-  const statusLabel = isExhausted
-    ? 'Standard queue'
-    : isLite
-    ? 'Lite mode'
-    : 'Full speed';
+  const statusLabel =
+    pct >= 100
+      ? 'Monthly limit reached'
+      : isExhausted
+        ? 'Daily limit reached'
+        : user.usageMode === 'free_only'
+          ? 'Standard queue'
+          : isLite
+            ? 'Lite mode'
+            : 'Full speed';
 
   const barFill = isExhausted
     ? 'linear-gradient(90deg, #e11d48, #fb7185)'
     : isLite
-    ? 'linear-gradient(90deg, #d97706, #f59e0b)'
-    : 'linear-gradient(90deg, #b8dc14, #d9f747)';
+      ? 'linear-gradient(90deg, #d97706, #f59e0b)'
+      : 'linear-gradient(90deg, #b8dc14, #d9f747)';
 
   const badgeStyle = isExhausted
     ? { background: 'rgba(225, 29, 72, 0.12)', color: '#be123c' }
     : isLite
-    ? { background: 'rgba(217, 119, 6, 0.12)', color: '#b45309' }
-    : { background: 'rgba(48, 22, 49, 0.9)', color: '#d9f747' };
+      ? { background: 'rgba(217, 119, 6, 0.12)', color: '#b45309' }
+      : { background: 'rgba(48, 22, 49, 0.9)', color: '#d9f747' };
 
   return (
     <div style={{ marginTop: compact ? 8 : 10 }}>
@@ -71,7 +61,7 @@ export function UsageMeter({
             {pct}%
           </span>
           <span style={{ fontSize: 12, color: 'var(--soft)', fontWeight: 500 }}>
-            used · {remaining}% left
+            {user.usageUsed}/{user.usageLimit} {category}
           </span>
         </div>
 
@@ -90,6 +80,14 @@ export function UsageMeter({
         </span>
       </div>
 
+      {
+        <small>
+          {user.prsReviewed} reviews, {user.fixes} fixes, {user.plans} plans this period
+          {user.plan === 'free' && <> · {user.dailyReviews}/5 reviews today · 3 fixes and 3 plans per month</>}
+          {user.plan === 'starter' && <> · 50 plans per month</>}
+          {user.resetsAt && <> · Resets {new Date(user.resetsAt).toLocaleDateString()}</>}
+        </small>
+      }
       <div
         role="progressbar"
         aria-valuenow={pct}
@@ -113,10 +111,7 @@ export function UsageMeter({
             borderRadius: 999,
             background: barFill,
             transition: 'width 600ms cubic-bezier(0.22, 1, 0.36, 1)',
-            boxShadow:
-              pct > 0 && !isExhausted && !isLite
-                ? '0 0 12px rgba(217, 247, 71, 0.65)'
-                : 'none',
+            boxShadow: pct > 0 && !isExhausted && !isLite ? '0 0 12px rgba(217, 247, 71, 0.65)' : 'none',
           }}
         />
         {/* Subtle 25 / 50 / 75% tick dividers */}

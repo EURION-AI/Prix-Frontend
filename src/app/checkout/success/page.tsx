@@ -4,42 +4,53 @@ import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
-
+import { useAuth } from '@/components/providers/AuthProvider';
 function SuccessInner() {
   const params = useSearchParams();
   const [status, setStatus] = useState<'verifying' | 'ok' | 'error'>('verifying');
   const [error, setError] = useState<string | null>(null);
-
+  const { refresh } = useAuth();
   useEffect(() => {
-    const subscriptionId = params.get('subscription_id');
-    const plan = params.get('plan') || 'pro';
-    const region = params.get('region') || 'US';
-
-    if (!subscriptionId) {
-      setStatus('ok');
-      return;
-    }
-
-    fetch('/api/paypal/verify-payment', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ subscription_id: subscriptionId, plan, region }),
-    })
-      .then(async (res) => {
-        if (res.ok) {
-          setStatus('ok');
-        } else {
-          const data = await res.json().catch(() => ({}));
-          setError(data?.error || 'Could not confirm PayPal payment yet.');
+    setStatus('verifying');
+    setError(null);
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const upgrade = params.get('upgrade') === 'true';
+    const id = params.get(upgrade ? 'token' : 'subscription_id');
+    async function confirm(attempt = 0) {
+      try {
+        if (!id) throw new Error();
+        const res = await fetch(upgrade ? '/api/paypal/capture-upgrade' : '/api/paypal/verify-payment', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(
+            upgrade
+              ? { orderId: id }
+              : { subscription_id: id, plan: params.get('plan'), region: params.get('region') },
+          ),
+        });
+        if (!active) return;
+        if (res.status === 202 && attempt < 8) {
+          timer = setTimeout(() => void confirm(attempt + 1), 2500);
+          return;
+        }
+        const data = await res.json();
+        if (!res.ok || !data.success || !data.plan || (await refresh(true))?.plan !== data.plan) throw new Error();
+        if (active) setStatus('ok');
+      } catch {
+        if (active) {
+          setError('Payment has not been confirmed. Check Billing or reload this page.');
           setStatus('error');
         }
-      })
-      .catch(() => {
-        setError('Unable to verify payment right now.');
-        setStatus('error');
-      });
-  }, [params]);
+      }
+    }
+    timer = setTimeout(() => void confirm(), 0);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [params, refresh]);
 
   return (
     <div className="wrap app-center">
@@ -49,7 +60,9 @@ function SuccessInner() {
         </span>
         {status === 'verifying' && (
           <>
-            <h1 className="app-title" style={{ fontSize: '1.9rem' }}>Verifying payment…</h1>
+            <h1 className="app-title" style={{ fontSize: '1.9rem' }}>
+              Verifying payment…
+            </h1>
             <p className="app-subtitle" style={{ marginTop: 10 }}>
               Confirming your subscription securely with our backend.
             </p>
@@ -57,9 +70,11 @@ function SuccessInner() {
         )}
         {status === 'ok' && (
           <>
-            <h1 className="app-title" style={{ fontSize: '1.9rem' }}>You&apos;re <em>all set!</em></h1>
+            <h1 className="app-title" style={{ fontSize: '1.9rem' }}>
+              You&apos;re <em>all set!</em>
+            </h1>
             <p className="app-subtitle" style={{ margin: '10px auto 22px' }}>
-              Your plan is active with full 30% AI budget-cap protection.
+              Your plan is active.
             </p>
             <Link className="button primary" href="/dashboard?refresh=true">
               Open Dashboard
@@ -68,8 +83,12 @@ function SuccessInner() {
         )}
         {status === 'error' && (
           <>
-            <h1 className="app-title" style={{ fontSize: '1.9rem' }}>Verification <em>pending</em></h1>
-            <p className="app-subtitle" style={{ margin: '10px auto 22px' }}>{error}</p>
+            <h1 className="app-title" style={{ fontSize: '1.9rem' }}>
+              Verification <em>pending</em>
+            </h1>
+            <p className="app-subtitle" style={{ margin: '10px auto 22px' }}>
+              {error}
+            </p>
             <Link className="button outline" href="/dashboard/settings/billing">
               Go to Billing
             </Link>
@@ -83,7 +102,13 @@ function SuccessInner() {
 export default function CheckoutSuccessPage() {
   return (
     <AppShell>
-      <Suspense fallback={<div className="wrap app-center"><p className="app-subtitle">Loading…</p></div>}>
+      <Suspense
+        fallback={
+          <div className="wrap app-center">
+            <p className="app-subtitle">Loading…</p>
+          </div>
+        }
+      >
         <SuccessInner />
       </Suspense>
     </AppShell>

@@ -128,7 +128,7 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
         <>Up to 5 public repos</>,
         <>Standard queue (<code>longer waits</code>)</>,
         <>Basic PR review summaries</>,
-        <>Limited monthly reviews &amp; fixes</>,
+        <>5 reviews/day, 15/month, 3 fixes and 3 plans/month</>,
         <>No credit card required</>,
       ],
     },
@@ -146,8 +146,7 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
         <>Unlimited public repos</>,
         <>Faster review lane</>,
         <>Full inline reviews &amp; auto-fixes</>,
-        <>Issue planning unlocked</>,
-        <>Smart fallback — never blocked</>,
+        <>400 reviews and fixes plus 50 plans per month</>,
       ],
     },
     {
@@ -165,7 +164,7 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
         <>3 parallel specialist agents</>,
         <>Deep tool loop + <code>Judge</code></>,
         <>Priority queue, zero cold waits</>,
-        <>2× Starter monthly allowance</>,
+        <>1,000 operations per month</>,
       ],
     },
     {
@@ -180,7 +179,7 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
       featured: true,
       listHead: 'Everything in Pro, and:',
       features: [
-        <>3× Starter monthly allowance</>,
+        <>1,500 operations per month</>,
         <>Heavy autofix &amp; planning room</>,
         <>Deeper agentic reviews on big PRs</>,
         <>Priority burst queue</>,
@@ -197,8 +196,7 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
       ctaHref: `/checkout?plan=team&region=${region}`,
       listHead: 'Everything in Pro+, and:',
       features: [
-        <>6× Starter monthly allowance</>,
-        <>Multi-repo team workflows</>,
+        <>3,000 operations per month across personal repositories</>,
         <>Highest-priority review queue</>,
         <>Priority email &amp; billing help</>,
       ],
