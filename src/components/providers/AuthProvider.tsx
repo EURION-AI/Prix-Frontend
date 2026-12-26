@@ -30,6 +30,8 @@ export interface AuthUser {
   planExpiresAt: string | null;
   billingDay: number;
   usageLimitCap: number;
+  aiBudgetCapUsd?: number;
+  aiSpendUsd?: number;
   createdAt: string | null;
 }
 

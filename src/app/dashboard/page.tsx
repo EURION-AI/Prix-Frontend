@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
+import { UsageMeter } from '@/components/dashboard/UsageMeter';
 import { useAuth, type AuthUser } from '@/components/providers/AuthProvider';
 import { FREE_MAX_REPOS, PLAN_META } from '@/lib/pricing';
 
@@ -208,7 +209,7 @@ function DashboardInner() {
             Your <em>Dashboard</em>
           </h1>
           <p className="app-subtitle">
-            Manage connected repositories, GitHub App status, and your 30% AI budget-cap plan.
+            Manage connected repositories, GitHub App status, and your monthly usage.
           </p>
         </div>
 
@@ -258,13 +259,13 @@ function DashboardInner() {
           <div className="app-stat-label">Current Plan</div>
           <div className="app-stat-value" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span>{meta.name}</span>
-            <span className="app-badge app-badge-volt">{meta.capUsd}</span>
           </div>
-          <div className="app-stat-meta">
+          <div className="app-stat-meta" style={{ marginBottom: 6 }}>
             {user.planExpiresAt
               ? `${user.subscriptionProvider ? 'Renews' : 'Expires'} ${new Date(user.planExpiresAt).toLocaleDateString()}`
-              : meta.prsCovered}
+              : 'Monthly cycle'}
           </div>
+          <UsageMeter user={user} compact />
         </div>
 
         <div className="app-card">

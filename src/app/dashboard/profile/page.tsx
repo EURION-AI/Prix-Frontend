@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
+import { UsageMeter } from '@/components/dashboard/UsageMeter';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { FREE_MAX_REPOS, PLAN_META } from '@/lib/pricing';
 
@@ -88,15 +89,15 @@ export default function ProfilePage() {
                 @{user.username}
               </h2>
               <p className="app-stat-meta" style={{ margin: '4px 0 8px' }}>{user.email || 'No public email'}</p>
-              <span className="app-badge app-badge-volt">{meta.name} · {meta.capUsd}</span>
+              <span className="app-badge app-badge-volt">{meta.name}</span>
             </div>
           </div>
 
           <div className="app-card">
-            <div className="app-stat-label">Usage Overview</div>
-            <div className="app-stat-value">{user.prsReviewed} PRs analyzed</div>
-            <div className="app-stat-meta">
-              Repositories: {user.selectedRepos.length} / {user.plan === 'free' ? FREE_MAX_REPOS : 'Unlimited'} · Monthly limit cap: {user.usageLimitCap}
+            <div className="app-stat-label">Monthly Usage</div>
+            <UsageMeter user={user} />
+            <div className="app-stat-meta" style={{ marginTop: 10 }}>
+              Repositories: {user.selectedRepos.length} / {user.plan === 'free' ? FREE_MAX_REPOS : 'Unlimited'}
             </div>
           </div>
         </div>
