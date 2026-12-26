@@ -2,12 +2,14 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   AFFILIATE_TIERS,
+  ALL_REGIONS,
   FREE_MAX_REPOS,
   PLAN_LIMITS,
   PLAN_META,
   PRICING,
   UPGRADE_PRICE,
   getUserRegion,
+  mapCountryToRegion,
 } from '../src/lib/pricing.ts';
 
 const PAID_TIERS = ['starter', 'pro', 'pro_plus', 'team'];
@@ -49,7 +51,8 @@ describe('Pricing & 30% AI Budget-Cap Invariants (Runtime)', () => {
   });
 
   it('has strictly monotonically increasing prices across all regions and valid upgrade labels', () => {
-    for (const region of ['US', 'IN', 'GB', 'EU']) {
+    assert.ok(ALL_REGIONS.length >= 18);
+    for (const region of ALL_REGIONS) {
       let prev = 0;
       for (const tier of PAID_TIERS) {
         const curr = PRICING[region][tier].price;
@@ -58,6 +61,17 @@ describe('Pricing & 30% AI Budget-Cap Invariants (Runtime)', () => {
       }
       assert.ok(UPGRADE_PRICE[region]?.length > 0, `Missing upgrade price label for ${region}`);
     }
+  });
+
+  it('mapCountryToRegion maps direct countries, EU countries, and falls back to US', () => {
+    assert.equal(mapCountryToRegion('IN'), 'IN');
+    assert.equal(mapCountryToRegion('JP'), 'JP');
+    assert.equal(mapCountryToRegion('CA'), 'CA');
+    assert.equal(mapCountryToRegion('AU'), 'AU');
+    assert.equal(mapCountryToRegion('DE'), 'EU');
+    assert.equal(mapCountryToRegion('FR'), 'EU');
+    assert.equal(mapCountryToRegion('ZZ'), 'US');
+    assert.equal(mapCountryToRegion(null), 'US');
   });
 
   it('matches exact expected USD pricing table and affiliate thresholds', () => {

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
-import { PLAN_META, PRICING, UPGRADE_PRICE, getUserRegion, type PaidPlan, type PlanTier, type Region } from '@/lib/pricing';
+import { PLAN_META, PRICING, UPGRADE_PRICE, fetchDetectedRegion, getUserRegion, type PaidPlan, type PlanTier, type Region } from '@/lib/pricing';
 
 type SubscriptionStatus =
   | 'none'
@@ -63,8 +63,15 @@ export default function BillingSettingsPage() {
   }, [router]);
 
   useEffect(() => {
+    let active = true;
     setRegion(getUserRegion());
+    fetchDetectedRegion().then((detected) => {
+      if (active) setRegion(detected);
+    });
     load().catch(() => router.replace('/login'));
+    return () => {
+      active = false;
+    };
   }, [load, router]);
 
   const runSubscriptionAction = async (action: 'pause' | 'resume' | 'cancel') => {

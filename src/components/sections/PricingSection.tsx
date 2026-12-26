@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { DotMatrixPrice } from '@/components/ui/DotMatrixPrice';
-import { PLAN_META, PRICING, getUserRegion, type PaidPlan, type Region } from '@/lib/pricing';
+import { PLAN_META, PRICING, fetchDetectedRegion, getUserRegion, type PaidPlan, type Region } from '@/lib/pricing';
 
 interface DisplayTier {
   id: 'free' | PaidPlan;
@@ -100,7 +100,14 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
   const [region, setRegion] = useState<Region>('US');
 
   useEffect(() => {
+    let active = true;
     setRegion(getUserRegion());
+    fetchDetectedRegion().then((detected) => {
+      if (active) setRegion(detected);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const r = PRICING[region];

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
-import { PLAN_META, PRICING, UPGRADE_PRICE, getUserRegion, type PaidPlan, type Region } from '@/lib/pricing';
+import { PLAN_META, PRICING, UPGRADE_PRICE, fetchDetectedRegion, getUserRegion, type PaidPlan, type Region } from '@/lib/pricing';
 
 declare global {
   interface Window {
@@ -39,10 +39,20 @@ function CheckoutInner() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const r = getUserRegion(params.get('region'));
-    setRegion(r);
-    setMethod(r === 'IN' ? 'razorpay' : 'paypal');
-  }, [params]);
+    let active = true;
+    const initial = getUserRegion();
+    setRegion(initial);
+    setMethod(initial === 'IN' ? 'razorpay' : 'paypal');
+    // Lock checkout strictly to the user's Geo-IP detected region (ignore `?region=` URL overrides)
+    fetchDetectedRegion().then((detected) => {
+      if (!active) return;
+      setRegion(detected);
+      setMethod(detected === 'IN' ? 'razorpay' : 'paypal');
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
