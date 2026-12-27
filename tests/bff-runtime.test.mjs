@@ -34,8 +34,9 @@ it('keeps config on the exact authenticated BFF route', async () => {
   assert.equal((await handler('github/config','POST',{origin:'https://other.example'})).status,403);
   assert.equal((await handler('github/config/extra','POST',{origin:site})).status,404);
 });
-it('keeps worker credentials and internal endpoints outside the browser proxy',async()=>{
+it('keeps callback credentials and internal endpoints outside the browser proxy',async()=>{
   const handler=proxy(async()=>Response.json({jobs:[]}));
+  assert.equal((await handler('verification/callback','POST',{origin:site})).status,404);
   assert.equal((await handler('verification/worker','POST',{origin:site})).status,404);
   assert.equal((await handler('verification/jobs','POST',{origin:'https://other.example'})).status,403);
   assert.equal((await handler('verification/jobs','POST',{origin:site})).status,200);

@@ -36,17 +36,18 @@ interface Job {
     readiness: { points: number; incomplete: boolean; factors: Array<[string, number, boolean | null]> };
   };
 }
-type ResponseData = { enabled: boolean; connected: boolean; jobs: Job[] };
+type ResponseData = { enabled: boolean; connected: boolean; mode?: string; jobs: Job[] };
 const steps: Record<string, string> = {
-  queued: 'Waiting for a worker',
-  preparing: 'Preparing isolated environments',
+  queued: 'Waiting for GitHub Actions',
+  preparing: 'Dispatching GitHub Actions workflow',
   baseline: 'Checking baseline',
   candidate: 'Checking candidate',
   'retry-baseline': 'Rechecking baseline failure',
   'retry-candidate': 'Rechecking candidate failure',
   reporting: 'Publishing evidence',
   timeout: 'Time limit reached',
-  unavailable: 'Worker or dependencies unavailable',
+  unavailable: 'Runner or dependencies unavailable',
+  'dispatch-failed': 'Could not trigger workflow',
   'access-or-revision-changed': 'Access or revision changed',
   'revision-changed': 'The PR changed',
   cancelled: 'Cancelled by the owner',
@@ -128,9 +129,10 @@ export function VerificationJobs() {
       {data?.enabled && (
         <>
           <p className="app-stat-meta">
-            {data.connected ? 'Worker online' : 'Worker unavailable'} · Use <code>!prix verify</code> or{' '}
-            <code>!prix verify --full</code> on an open PR. One operation per admitted run, including
-            cancellations. Automatic retries are included.
+            {data.connected ? 'GitHub Actions runner ready' : 'Verification unavailable'} · Run{' '}
+            <code>!prix verify --setup</code> once per repo, then <code>!prix verify</code> or{' '}
+            <code>!prix verify --full</code> on an open PR. Runs on the repository&apos;s own GitHub Actions
+            minutes.
           </p>
           {!data.jobs.length && <p>No recent runs for selected repositories.</p>}
           {data.jobs.map((job) => {
