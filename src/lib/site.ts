@@ -24,8 +24,8 @@ export const SITE = {
   author: 'PRIX team',
   authorUrl: 'https://github.com/EURION-AI',
   repoUrl: 'https://github.com/EURION-AI/Prix-Frontend',
-  ogImage: `${SITE_URL}/assets/images/og-banner.jpg?v=2`,
-  ogSquare: `${SITE_URL}/assets/images/og-square.jpg`,
+  ogImage: `${SITE_URL}/assets/images/og-banner.jpg?v=3`,
+  ogSquare: `${SITE_URL}/assets/images/og-square.jpg?v=3`,
   ogAlt: 'PRIX — Trace the change. AI code review for GitHub Actions over a sunset waterfront skyline.',
   keywords: [
     'PRIX',
