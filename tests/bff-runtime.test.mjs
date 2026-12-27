@@ -115,3 +115,36 @@ it('supports GET on entitlements while blocking unallowlisted mutations and webh
   assert.equal((await handler('autonomous/internal', 'POST', { origin: site })).status, 404);
   assert.equal((await handler('connected/workspaces/secret', 'POST', { origin: site })).status, 404);
 });
+it('forwards next query param on auth/github and preserves state + next HttpOnly cookies', async () => {
+  let seenUrl = '';
+  const handler = proxy(async (url) => {
+    seenUrl = String(url);
+    const headers = new Headers({ 'content-type': 'application/json' });
+    headers.append('set-cookie', 'prix_oauth_state=abc; Path=/; HttpOnly; SameSite=Lax');
+    headers.append('set-cookie', 'prix_oauth_next=%2Fcheckout%3Fplan%3Dpro; Path=/; HttpOnly; SameSite=Lax');
+    return new Response(JSON.stringify({ url: 'https://github.com/login/oauth/authorize' }), { status: 200, headers });
+  });
+  const req = new NextRequest(site + '/api/auth/github?next=%2Fcheckout%3Fplan%3Dpro', { method: 'GET' });
+  const api = {};
+  const env = { PRIX_BACKEND_URL: 'https://service.example', PRIX_API_SECRET: 'test-secret', VERCEL: '1' };
+  const deps = { '@/lib/pricing': pricing, '@/lib/security': security, 'next/server': require('next/server') };
+  Function('require', 'exports', 'fetch', 'process', code)((id) => deps[id], api, async (u) => {
+    seenUrl = String(u);
+    const headers = new Headers({ 'content-type': 'application/json' });
+    headers.append('set-cookie', 'prix_oauth_state=abc; Path=/; HttpOnly; SameSite=Lax');
+    headers.append('set-cookie', 'prix_oauth_next=%2Fcheckout%3Fplan%3Dpro; Path=/; HttpOnly; SameSite=Lax');
+    return new Response(JSON.stringify({ url: 'https://github.com/login/oauth/authorize' }), { status: 200, headers });
+  }, { env });
+  const res = await api.GET(req, { params: Promise.resolve({ path: ['auth', 'github'] }) });
+  assert.equal(res.status, 200);
+  assert.match(seenUrl, /\/api\/auth\/github\?next=%2Fcheckout%3Fplan%3Dpro$/);
+  assert.equal(res.headers.getSetCookie().length, 2);
+  void handler;
+});
+it('tightens isSafeRelativePath against control chars, protocol-relative URLs, and oversized paths', () => {
+  assert.equal(security.isSafeRelativePath('/checkout?plan=pro'), '/checkout?plan=pro');
+  assert.equal(security.isSafeRelativePath('//evil.example', '/dashboard'), '/dashboard');
+  assert.equal(security.isSafeRelativePath('/\\evil.example', '/dashboard'), '/dashboard');
+  assert.equal(security.isSafeRelativePath('/checkout\r\nHeader: x', '/dashboard'), '/dashboard');
+  assert.equal(security.isSafeRelativePath('/' + 'x'.repeat(600), '/dashboard'), '/dashboard');
+});

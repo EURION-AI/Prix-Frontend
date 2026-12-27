@@ -148,6 +148,24 @@ describe('Frontend Security & Architecture Checks', () => {
     scanDirs.forEach(walk);
   });
 
+  it('preserves login return redirects and UX flows across checkout, billing, pricing, and dashboard', () => {
+    const checkout = readText('src/app/checkout/page.tsx');
+    const billing = readText('src/app/dashboard/settings/billing/page.tsx');
+    const login = readText('src/app/login/page.tsx');
+    const pricing = readText('src/components/sections/PricingSection.tsx');
+    const dashboard = readText('src/app/dashboard/page.tsx');
+    const teams = readText('src/components/dashboard/TeamOrganizations.tsx');
+    assert.match(checkout, /next=\$\{encodeURIComponent\(returnPath\)\}/);
+    assert.match(billing, /\/login\?next=/);
+    assert.match(login, /isSafeRelativePath/);
+    assert.match(login, /\/api\/auth\/github\?next=/);
+    assert.match(pricing, /useAuth\(/);
+    assert.match(pricing, /Manage in Billing/);
+    assert.match(dashboard, /role="tablist"/);
+    assert.match(dashboard, /Quick Setup/);
+    assert.match(teams, /Copy invite link/);
+  });
+
   it('.gitignore properly excludes secrets, DB files, and caches', () => {
     const gi = readText('.gitignore');
     assert.match(gi, /\.env/);
