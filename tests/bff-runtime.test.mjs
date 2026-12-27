@@ -90,6 +90,24 @@ it('blocks arbitrary redirect hosts', async () => {
   const res = await proxy(async () => Response.redirect('https://example.org'))('auth/callback');
   assert.equal(res.status, 502);
 });
+it('shows checkout guidance without exposing upstream payment errors', async () => {
+  for (const [status, code, expected] of [
+    [409, 'checkout_pending', /still pending/],
+    [409, 'checkout_expired', /start a new checkout/],
+    [409, 'checkout_region_changed', /select your plan again/],
+    [503, 'checkout_pending', /couldn’t confirm/],
+    [503, 'checkout_unavailable', /temporarily unavailable/],
+  ]) {
+    const handler = proxy(async () => Response.json({code, error: 'internal secret'}, {status}));
+    const result = await handler('razorpay/checkout', 'POST', {origin: site});
+    assert.equal(result.status, status);
+    assert.match((await result.json()).error, expected);
+    const unrelated = await handler('razorpay/verify-payment', 'POST', {origin: site});
+    const text = (await unrelated.json()).error;
+    assert.doesNotMatch(text, expected);
+    assert.doesNotMatch(text, /internal secret/);
+  }
+});
 for (const raw of ['<html>sensitive</html>', JSON.stringify({ error: 'sensitive', stack: 'sensitive' })]) {
   it('scrubs ' + (raw.startsWith('<') ? 'HTML' : 'JSON') + ' upstream failures', async () => {
     const res = await proxy(async () => new Response(raw, { status: 500 }))('auth/user');

@@ -280,8 +280,7 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
 
         <p className="pricing-footnote">
           <span>
-            Paid plans automatically switch to lite mode and fallback lanes at peak usage so
-            your pull requests are never blocked and you never get surprise bills.
+            Paid plans can switch to lite mode during high usage. Monthly operation limits still apply.
           </span>
           <Link href="/affiliate">Earn Starter or Pro free via referrals →</Link>
         </p>

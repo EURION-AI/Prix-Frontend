@@ -145,11 +145,24 @@ async function handleProxy(
         SAFE_AFFILIATE_CONFLICTS.has(json.error)
           ? json.error
           : null;
+      const checkoutErrors = new Map([
+        ['409:checkout_conflict', 'A subscription or payment attempt is already open. Check Billing before starting another checkout.'],
+        ['409:checkout_pending', 'A previous checkout is still pending. If you already paid, check Billing before trying again.'],
+        ['503:checkout_pending', 'We couldn’t confirm whether checkout started. If you already paid, check Billing before trying again.'],
+        ['409:checkout_expired', 'Your previous checkout expired. You can start a new checkout.'],
+        ['409:checkout_region_changed', 'Your billing region changed. Go back to Pricing and select your plan again.'],
+        ['503:checkout_unavailable', 'Razorpay checkout is temporarily unavailable. Please try again later.'],
+      ]);
+      const safeCheckoutError =
+        typeof json?.code === 'string' &&
+        ['razorpay/checkout', 'paypal/checkout', 'subscription/upgrade'].includes(path.join('/'))
+          ? checkoutErrors.get(`${upstream.status}:${json.code}`)
+          : undefined;
       resHeaders.set('content-type', 'application/json');
       return new NextResponse(
         JSON.stringify({
           error:
-            safeAffiliateError ?? (upstream.status === 401
+            safeCheckoutError ?? safeAffiliateError ?? (upstream.status === 401
               ? 'Please sign in again.'
               : upstream.status === 409
                 ? 'Request conflicts with current state. Refresh and retry.'
