@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 interface EntitlementCapabilities {
@@ -115,6 +116,7 @@ export function EntitlementsCard() {
   const entries = Object.entries(data.capabilities.features || {});
   const enabledCount = entries.filter(([, on]) => on).length;
   const visibleEntries = expanded ? entries : entries.slice(0, 8);
+  const canUpgrade = data.plan === 'free' || data.plan === 'starter';
 
   return (
     <section className="app-card" style={{ marginBottom: 24 }} aria-label="Plan capabilities">
@@ -127,15 +129,22 @@ export function EntitlementsCard() {
             {data.capabilities.privateRepos ? ' · Private repos included' : ' · Public repos only'}
           </p>
         </div>
-        {entries.length > 8 && (
-          <button
-            type="button"
-            className="button outline small"
-            onClick={() => setExpanded((v) => !v)}
-          >
-            {expanded ? 'Show less' : `Show all ${entries.length}`}
-          </button>
-        )}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {canUpgrade && (
+            <Link className="button primary small" href="/checkout?plan=pro">
+              Upgrade to Pro
+            </Link>
+          )}
+          {entries.length > 8 && (
+            <button
+              type="button"
+              className="button outline small"
+              onClick={() => setExpanded((v) => !v)}
+            >
+              {expanded ? 'Show less' : `Show all ${entries.length}`}
+            </button>
+          )}
+        </div>
       </div>
 
       <div

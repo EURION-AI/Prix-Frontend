@@ -12,8 +12,22 @@ import { RepoIntelligence } from '@/components/dashboard/RepoIntelligence';
 import { ConnectedApps } from '@/components/dashboard/ConnectedApps';
 import { AutonomousRuns } from '@/components/dashboard/AutonomousRuns';
 import { TeamOrganizations } from '@/components/dashboard/TeamOrganizations';
+import { CommandChip } from '@/components/dashboard/CommandChip';
 import { useAuth, type AuthUser } from '@/components/providers/AuthProvider';
 import { FREE_MAX_REPOS, PLAN_META } from '@/lib/pricing';
+
+type DashboardTab = 'repos' | 'verify' | 'intel' | 'connected' | 'autonomous' | 'team';
+const DASHBOARD_TABS: Array<{ key: DashboardTab; label: string }> = [
+  { key: 'repos', label: 'Repositories' },
+  { key: 'verify', label: 'Verification' },
+  { key: 'intel', label: 'Intelligence' },
+  { key: 'connected', label: 'Connected Apps' },
+  { key: 'autonomous', label: 'Autonomous' },
+  { key: 'team', label: 'Team' },
+];
+function parseDashboardTab(raw: string | null): DashboardTab {
+  return DASHBOARD_TABS.some((t) => t.key === raw) ? (raw as DashboardTab) : 'repos';
+}
 
 interface RepoItem {
   id: number;
@@ -43,6 +57,28 @@ function DashboardInner() {
   const [installModalRepo, setInstallModalRepo] = useState<RepoItem | null>(null);
   const [recheckingModal, setRecheckingModal] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+  const inviteParam = params.get('invite') || '';
+  const [activeTab, setActiveTab] = useState<DashboardTab>(() =>
+    inviteParam ? 'team' : parseDashboardTab(params.get('tab')),
+  );
+
+  useEffect(() => {
+    const rawTab = params.get('tab');
+    if (inviteParam) {
+      setActiveTab('team');
+    } else if (rawTab) {
+      setActiveTab(parseDashboardTab(rawTab));
+    }
+  }, [params, inviteParam]);
+
+  const selectTab = (next: DashboardTab) => {
+    setActiveTab(next);
+    const sp = new URLSearchParams(params.toString());
+    if (next === 'repos') sp.delete('tab');
+    else sp.set('tab', next);
+    const qs = sp.toString();
+    router.replace(qs ? `/dashboard?${qs}` : '/dashboard', { scroll: false });
+  };
 
   const requestEpoch=useRef(0);
   const loadUserAndRepos = useCallback(async (force = false): Promise<RepoItem[]> => {
@@ -50,7 +86,11 @@ function DashboardInner() {
     const profile = await refreshAuth(force);
     if(epoch!==requestEpoch.current)return [];
     if (!profile) {
-      router.replace('/login');
+      const sp = new URLSearchParams(params.toString());
+      sp.delete('refresh');
+      const qs = sp.toString();
+      const target = qs ? `/dashboard?${qs}` : '/dashboard';
+      router.replace(`/login?next=${encodeURIComponent(target)}`);
       return [];
     }
 
@@ -83,7 +123,7 @@ function DashboardInner() {
     if (repoRes.status === 401) {await signOut(); router.replace('/login');}
     else setMessage({kind:'warn', text:'GitHub unavailable. Please retry.'});
     return [];
-  }, [refreshAuth, router, signOut]);
+  }, [refreshAuth, router, signOut, params]);
 
   useEffect(() => {
     let active = true;
@@ -219,14 +259,43 @@ function DashboardInner() {
 
   if (loading || !user) {
     return (
-      <div className="wrap">
-        <p className="app-subtitle">{message?.text || 'Loading your workspace…'}</p>
+      <div className="wrap" aria-busy={!message}>
+        {message ? (
+          <div className="app-banner app-banner-warn">
+            <span>{message.text}</span>
+          </div>
+        ) : (
+          <>
+            <div style={{ marginBottom: 28 }}>
+              <span className="app-skeleton" style={{ width: 160, height: 14, marginBottom: 12 }} />
+              <span className="app-skeleton" style={{ width: 260, height: 42, marginBottom: 10 }} />
+              <span className="app-skeleton" style={{ width: 340, height: 16 }} />
+            </div>
+            <div className="app-grid app-grid-3" style={{ marginBottom: 24 }}>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="app-card">
+                  <span className="app-skeleton" style={{ width: 100, height: 12, marginBottom: 12 }} />
+                  <span className="app-skeleton" style={{ width: 120, height: 32, marginBottom: 8 }} />
+                  <span className="app-skeleton" style={{ width: 160, height: 12 }} />
+                </div>
+              ))}
+            </div>
+            <div className="app-card">
+              <span className="app-skeleton" style={{ width: '100%', height: 42, marginBottom: 12 }} />
+              <span className="app-skeleton" style={{ width: '100%', height: 58, marginBottom: 8 }} />
+              <span className="app-skeleton" style={{ width: '100%', height: 58 }} />
+            </div>
+          </>
+        )}
       </div>
     );
   }
 
   const meta = PLAN_META[user.plan] || PLAN_META.free;
   const repoLimitLabel = user.plan === 'free' ? `${Math.min(user.selectedRepos.length,FREE_MAX_REPOS)} / ${FREE_MAX_REPOS}` : `${user.selectedRepos.length} / ∞`;
+  const hasInstall = Boolean(user.githubInstallationId && user.installationStatus === 'connected');
+  const activeInstalledRepos = repos.filter((r) => user.selectedRepos.includes(r.full_name) && r.appInstalled !== false);
+  const showOnboarding = !hasInstall || user.selectedRepos.length === 0 || params.get('pending_install') === 'true';
 
   return (
     <div className="wrap">
@@ -258,31 +327,64 @@ function DashboardInner() {
         </div>
       )}
 
-      {(!user.githubInstallationId || user.installationStatus !== 'connected') && (
-        <div className="app-banner app-banner-warn">
-          <div>
-            <strong>Connect the PRIX GitHub App</strong>
-            <div style={{ fontSize: 13, color: 'var(--soft)', marginTop: 2 }}>
-              Install the app on your account or organization so PRIX can review pull requests.
+      {showOnboarding && (
+        <section className="app-card app-card-accent" style={{ marginBottom: 24 }} aria-label="Getting started">
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+            <div>
+              <div className="app-stat-label">Quick Setup</div>
+              <h2 style={{ margin: '4px 0 0', fontSize: 18, color: 'var(--ink)' }}>
+                Get your first PR reviewed in 3 steps
+              </h2>
+            </div>
+            {!hasInstall && (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <a className="button primary small" href={installUrl} target="_blank" rel="noopener noreferrer">
+                  Install GitHub App
+                </a>
+                <button type="button" className="button outline small" onClick={checkInstallation}>
+                  Refresh status
+                </button>
+              </div>
+            )}
+          </div>
+          <div className="app-steps">
+            <div className={`app-step${hasInstall ? ' done' : ''}`}>
+              <span className="app-step-num">{hasInstall ? 'Step 1 · Done' : 'Step 1'}</span>
+              <strong>Connect GitHub App</strong>
+              <span className="app-stat-meta">
+                {hasInstall
+                  ? 'App connected to your GitHub account.'
+                  : 'Install PRIX on your account so it can read PRs and post comments.'}
+              </span>
+            </div>
+            <div className={`app-step${user.selectedRepos.length > 0 ? ' done' : ''}`}>
+              <span className="app-step-num">{user.selectedRepos.length > 0 ? 'Step 2 · Done' : 'Step 2'}</span>
+              <strong>Enable a repository</strong>
+              <span className="app-stat-meta">
+                {user.selectedRepos.length > 0
+                  ? `${user.selectedRepos.length} repo${user.selectedRepos.length === 1 ? '' : 's'} enabled.`
+                  : 'Click Enable PRIX on any repo below to start automatic reviews.'}
+              </span>
+              {user.selectedRepos.length === 0 && activeTab !== 'repos' && (
+                <button type="button" className="button outline small" onClick={() => selectTab('repos')}>
+                  Go to Repositories
+                </button>
+              )}
+            </div>
+            <div className="app-step">
+              <span className="app-step-num">Step 3</span>
+              <strong>Open a PR or run a command</strong>
+              <span className="app-stat-meta">PRIX reviews new PRs automatically, or comment:</span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                <CommandChip command="!prix review" />
+                <CommandChip command="!prix help" />
+              </div>
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <a
-              className="button primary small"
-              href={installUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Install GitHub App
-            </a>
-            <button type="button" className="button outline small" onClick={checkInstallation}>
-              Refresh status
-            </button>
-          </div>
-        </div>
+        </section>
       )}
 
-      <div className="app-grid app-grid-3" style={{ marginBottom: 28 }}>
+      <div className="app-grid app-grid-3" style={{ marginBottom: 24 }}>
         <div className="app-card app-card-accent">
           <div className="app-stat-label">Current Plan</div>
           <div className="app-stat-value" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -300,7 +402,11 @@ function DashboardInner() {
           <div className="app-stat-label">Active Repositories</div>
           <div className="app-stat-value">{repoLimitLabel}</div>
           <div className="app-stat-meta">
-            {user.plan === 'free' ? 'Upgrade for unlimited repos' : 'Unlimited repo monitoring enabled'}
+            {user.plan === 'free' ? (
+              <Link href="/pricing" style={{ color: 'var(--ink)' }}>Upgrade for unlimited repos →</Link>
+            ) : (
+              'Unlimited repo monitoring enabled'
+            )}
           </div>
         </div>
 
@@ -319,22 +425,65 @@ function DashboardInner() {
         </div>
       </div>
 
-      <EntitlementsCard key={'ent-' + user.githubId} />
-      <VerificationJobs key={user.githubId} />
-      <RepoIntelligence
-        key={'intel-' + user.githubId}
-        repos={repos.filter((r) => user.selectedRepos.includes(r.full_name) && r.appInstalled !== false)}
-      />
-      <ConnectedApps
-        key={'conn-' + user.githubId}
-        repos={repos.filter((r) => user.selectedRepos.includes(r.full_name) && r.appInstalled !== false)}
-      />
-      <AutonomousRuns
-        key={'auto-' + user.githubId}
-        repos={repos.filter((r) => user.selectedRepos.includes(r.full_name) && r.appInstalled !== false)}
-      />
-      <TeamOrganizations key={'teams-' + user.githubId} />
-      <div className="app-card">
+      <div className="app-tabs" role="tablist" aria-label="Workspace tools">
+        {DASHBOARD_TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === t.key}
+            className="app-tab-btn"
+            onClick={() => selectTab(t.key)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'verify' && <VerificationJobs key={user.githubId} />}
+      {activeTab === 'intel' &&
+        (activeInstalledRepos.length > 0 ? (
+          <RepoIntelligence key={'intel-' + user.githubId} repos={activeInstalledRepos} />
+        ) : (
+          <section className="app-card" style={{ marginBottom: 24 }}>
+            <h2 style={{ margin: '0 0 6px', fontSize: 20 }}>Repository Intelligence</h2>
+            <p className="app-stat-meta" style={{ margin: '0 0 12px' }}>
+              Enable at least one repository with the GitHub App installed to run audits, memory rules, chat, and auto docs.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+              <button type="button" className="button primary small" onClick={() => selectTab('repos')}>
+                Enable a repository
+              </button>
+              <CommandChip command="!prix audit" />
+              <CommandChip command="!prix ask How does auth work?" />
+            </div>
+          </section>
+        ))}
+      {activeTab === 'connected' && <ConnectedApps key={'conn-' + user.githubId} repos={activeInstalledRepos} />}
+      {activeTab === 'autonomous' &&
+        (activeInstalledRepos.length > 0 ? (
+          <AutonomousRuns key={'auto-' + user.githubId} repos={activeInstalledRepos} />
+        ) : (
+          <section className="app-card" style={{ marginBottom: 24 }}>
+            <h2 style={{ margin: '0 0 6px', fontSize: 20 }}>Autonomous Runs</h2>
+            <p className="app-stat-meta" style={{ margin: '0 0 12px' }}>
+              Enable a repository first to plan and approve bounded <code>!prix heal</code> and <code>!prix implement</code> runs.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+              <button type="button" className="button primary small" onClick={() => selectTab('repos')}>
+                Enable a repository
+              </button>
+              <CommandChip command="!prix completeness" />
+            </div>
+          </section>
+        ))}
+      {activeTab === 'team' && (
+        <TeamOrganizations key={'teams-' + user.githubId} initialInviteToken={inviteParam} />
+      )}
+      {activeTab === 'repos' && (
+        <>
+          <EntitlementsCard key={'ent-' + user.githubId} />
+          <div className="app-card">
         <div className="app-toolbar">
           <input
             className="app-input"
@@ -427,7 +576,9 @@ function DashboardInner() {
             })}
           </div>
         )}
-      </div>
+          </div>
+        </>
+      )}
 
       {installModalRepo && (
         <div

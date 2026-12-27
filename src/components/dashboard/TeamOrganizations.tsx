@@ -53,7 +53,7 @@ async function callTeams(body: Record<string, unknown>, signal?: AbortSignal) {
   return json;
 }
 
-export function TeamOrganizations() {
+export function TeamOrganizations({ initialInviteToken = '' }: { initialInviteToken?: string }) {
   const [orgs, setOrgs] = useState<OrgSummary[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<number>(0);
   const [tab, setTab] = useState<'members' | 'standards' | 'analytics'>('members');
@@ -61,13 +61,19 @@ export function TeamOrganizations() {
   const [myRole, setMyRole] = useState<string>('');
   const [standards, setStandards] = useState<OrgStandard[]>([]);
   const [analytics, setAnalytics] = useState<OrgAnalytics | null>(null);
-  const [inviteToken, setInviteToken] = useState('');
+  const [inviteToken, setInviteToken] = useState(initialInviteToken);
+  const [createdInvite, setCreatedInvite] = useState<{ githubLogin: string; role: string; token: string } | null>(null);
+  const [copiedInvite, setCopiedInvite] = useState<'token' | 'link' | null>(null);
   const [inviteLogin, setInviteLogin] = useState('');
   const [inviteRole, setInviteRole] = useState<'admin' | 'maintainer' | 'developer' | 'viewer' | 'billing_admin'>('developer');
   const [ruleText, setRuleText] = useState('');
   const [ruleCategory, setRuleCategory] = useState('convention');
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (initialInviteToken) setInviteToken(initialInviteToken);
+  }, [initialInviteToken]);
 
   const activeOrg = orgs.find((o) => o.org_id === selectedOrgId) ?? orgs[0] ?? null;
 
@@ -167,7 +173,7 @@ export function TeamOrganizations() {
       </form>
 
       {!activeOrg ? (
-        <p className="app-stat-meta">No active organization memberships yet.</p>
+        <p className="app-stat-meta">No active organization memberships yet. Ask an organization admin for an invite link or token and paste it above.</p>
       ) : (
         <>
           <div role="tablist" aria-label="Organization sections" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
@@ -188,7 +194,11 @@ export function TeamOrganizations() {
                     void runAction('invite', async () => {
                       const res = await callTeams({ action: 'invite', orgId: activeOrg.org_id, githubLogin: inviteLogin.trim(), role: inviteRole });
                       setInviteLogin('');
-                      setNotice({ kind: 'ok', text: `Invitation created for @${res.githubLogin} (${res.role}).` });
+                      if (typeof res.inviteToken === 'string' && res.inviteToken.length > 0) {
+                        setCreatedInvite({ githubLogin: res.githubLogin, role: res.role, token: res.inviteToken });
+                        setCopiedInvite(null);
+                      }
+                      setNotice({ kind: 'ok', text: `Invitation created for @${res.githubLogin} (${res.role}). Share the invite link below — it is shown only once.` });
                     });
                   }}
                 >
@@ -202,6 +212,40 @@ export function TeamOrganizations() {
                   </select>
                   <button type="submit" className="button primary small" disabled={!inviteLogin.trim() || Boolean(busy)}>Invite Member</button>
                 </form>
+              )}
+              {createdInvite && (
+                <div className="app-invite-box" role="status">
+                  <div style={{ flex: '1 1 240px' }}>
+                    <strong>One-time invite for @{createdInvite.githubLogin} ({createdInvite.role})</strong>
+                    <div style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--soft)', marginTop: 2, wordBreak: 'break-all' }}>
+                      {createdInvite.token}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="button outline small"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(createdInvite.token).then(() => setCopiedInvite('token')).catch(() => {});
+                      }}
+                    >
+                      {copiedInvite === 'token' ? 'Token copied' : 'Copy token'}
+                    </button>
+                    <button
+                      type="button"
+                      className="button primary small"
+                      onClick={() => {
+                        const url = `${window.location.origin}/dashboard?tab=team&invite=${encodeURIComponent(createdInvite.token)}`;
+                        void navigator.clipboard?.writeText(url).then(() => setCopiedInvite('link')).catch(() => {});
+                      }}
+                    >
+                      {copiedInvite === 'link' ? 'Link copied' : 'Copy invite link'}
+                    </button>
+                    <button type="button" className="button outline small" onClick={() => setCreatedInvite(null)}>
+                      Hide
+                    </button>
+                  </div>
+                </div>
               )}
               {members.map((m) => (
                 <div key={m.github_id} style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: 8, border: '1px solid #8883', borderRadius: 8 }}>

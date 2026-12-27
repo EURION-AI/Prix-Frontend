@@ -1,6 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { CommandChip } from './CommandChip';
 
 interface Job {
   id: string;
@@ -122,9 +124,19 @@ export function VerificationJobs() {
       </div>
       {error && <p role="alert">{error}</p>}
       {data && !data.enabled && (
-        <p className="app-stat-meta">
-          Isolated verification is available on Pro and above with a connected personal installation.
-        </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 10 }}>
+          <p className="app-stat-meta" style={{ margin: 0 }}>
+            Isolated verification is available on Pro and above with a connected personal installation.
+          </p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <Link className="button primary small" href="/checkout?plan=pro">
+              Upgrade to Pro
+            </Link>
+            <Link className="button outline small" href="/pricing">
+              Compare plans
+            </Link>
+          </div>
+        </div>
       )}
       {data?.enabled && (
         <>
@@ -134,7 +146,18 @@ export function VerificationJobs() {
             <code>!prix verify --full</code> on an open PR. Runs on the repository&apos;s own GitHub Actions
             minutes.
           </p>
-          {!data.jobs.length && <p>No recent runs for selected repositories.</p>}
+          {!data.jobs.length && (
+            <div style={{ padding: '12px 0 4px' }}>
+              <p className="app-stat-meta" style={{ margin: '0 0 10px' }}>
+                No recent runs for selected repositories. Comment one of these commands on an open PR to start:
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <CommandChip command="!prix verify --setup" />
+                <CommandChip command="!prix verify" />
+                <CommandChip command="!prix verify --full" />
+              </div>
+            </div>
+          )}
           {data.jobs.map((job) => {
             const running = active(job),
               result = job.result;
