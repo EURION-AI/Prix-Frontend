@@ -8,7 +8,8 @@
     "start": "next start --port 3000",
     "typecheck": "tsc --noEmit",
     "lint": "next lint",
-    "test": "node --test --test-concurrency=4 tests/*.test.mjs"
+    "test": "node --test --test-concurrency=8 tests/*.test.mjs",
+    "test:coverage": "node --test --test-concurrency=8 --experimental-test-coverage tests/*.test.mjs"
   },
   "dependencies": {
     "next": "^15.5.31",
