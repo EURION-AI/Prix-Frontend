@@ -163,7 +163,6 @@
     border-radius: 0;
   }
 
-  .content { min-block-size: 600px; }
   .content h1 { font-size: clamp(2rem, 7.65vw, 3.1rem); }
   .intro { margin: 10px 0 20px; font-size: .93rem; }
 }
@@ -171,11 +170,7 @@
 @media (max-width: 560px) {
   .panel { width: 92%; }
   .brand { left: auto; right: 18px; }
-  .content { min-block-size: 648px; padding: 23px 20px; }
+  .content { padding: 23px 20px; }
   .content h1 { font-size: clamp(1.75rem, 8.65vw, 2.65rem); }
   .send { min-height: 50px; }
-}
-
-@media (max-width: 375px) {
-  .content { min-block-size: 680px; }
 }

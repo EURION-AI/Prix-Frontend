@@ -1,16 +1,25 @@
 .identity {
   display: flex;
   align-items: center;
-  gap: clamp(12px, 2vw, 20px);
+  gap: clamp(16px, 2.2vw, 28px);
 }
 
 .avatar {
   flex: none;
-  width: clamp(46px, 9vw, 68px);
+  width: clamp(72px, 11vw, 132px);
   aspect-ratio: 1;
-  border-radius: 50%;
+  border-radius: 20px;
   border: 1px solid var(--line);
   object-fit: cover;
+  object-position: center top;
+  box-shadow: 0 12px 30px -22px rgb(48 21 47 / 38%);
+}
+
+@media (max-width: 560px) {
+  .avatar {
+    width: 76px;
+    border-radius: 16px;
+  }
 }
 
 .identityDetails { min-width: 0; }
