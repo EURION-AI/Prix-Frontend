@@ -1,0 +1,211 @@
+/* Clean architectural SVG background accents for home page sections.
+   Matches the existing `.faq-deco` / `.faq-trace` visual language. */
+
+.ambient-band {
+  position: relative;
+  overflow-anchor: none;
+}
+
+.ambient-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  contain: layout paint style;
+}
+
+/* Keep dark-band corner traces tucked below the wave cutouts & above the dark fill. */
+.ambient-layer.on-dark {
+  inset: clamp(82px, 7.6vw, 126px) 0;
+  z-index: 1;
+}
+
+.amb-svg {
+  position: absolute;
+  width: clamp(210px, 22vw, 330px);
+  height: auto;
+  opacity: 0.48;
+  overflow: hidden;
+}
+
+.amb-tr {
+  top: 12px;
+  right: 0;
+  mask-image: linear-gradient(to left, black 52%, transparent);
+}
+
+.amb-tl {
+  top: 12px;
+  left: 0;
+  mask-image: linear-gradient(to right, black 52%, transparent);
+}
+
+.amb-br {
+  bottom: 12px;
+  right: 0;
+  mask-image: linear-gradient(to left, black 52%, transparent);
+}
+
+.amb-bl {
+  bottom: 12px;
+  left: 0;
+  mask-image: linear-gradient(to right, black 52%, transparent);
+}
+
+.amb-lines {
+  stroke: color-mix(in srgb, var(--rust) 24%, transparent);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.amb-cross {
+  stroke: color-mix(in srgb, var(--rust) 32%, transparent);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+.amb-ring {
+  fill: var(--paper);
+  stroke: color-mix(in srgb, var(--rust) 38%, transparent);
+  stroke-width: 1.15;
+}
+
+.amb-dot {
+  fill: var(--rust);
+  opacity: 0.62;
+  animation: amb-breathe 4.4s ease-in-out infinite alternate;
+}
+
+.amb-pulse {
+  stroke: #7d9b00;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 0.13 0.87;
+  stroke-dashoffset: 0.13;
+  opacity: 0.82;
+  animation: amb-signal 6.2s linear infinite;
+}
+
+.amb-pulse.p2 {
+  stroke: var(--rust);
+  opacity: 0.62;
+  animation-duration: 7.4s;
+  animation-delay: -2.4s;
+}
+
+.amb-pulse.p3 {
+  stroke: #7d9b00;
+  opacity: 0.72;
+  animation-duration: 8.1s;
+  animation-delay: -3.2s;
+}
+
+.amb-pulse.p4 {
+  stroke: var(--rust);
+  opacity: 0.58;
+  animation-duration: 7.8s;
+  animation-delay: -4.1s;
+}
+
+/* Dark bands (#features, #setup) and dark mode */
+.ambient-layer.on-dark .amb-svg,
+[data-theme="dark"] .ambient-layer .amb-svg {
+  opacity: 0.58;
+}
+
+.ambient-layer.on-dark .amb-lines,
+[data-theme="dark"] .ambient-layer .amb-lines {
+  stroke: rgba(255, 255, 255, 0.22);
+}
+
+.ambient-layer.on-dark .amb-cross,
+[data-theme="dark"] .ambient-layer .amb-cross {
+  stroke: rgba(255, 255, 255, 0.32);
+}
+
+.ambient-layer.on-dark .amb-ring,
+[data-theme="dark"] .ambient-layer .amb-ring {
+  fill: #1b1526;
+  stroke: rgba(255, 255, 255, 0.36);
+}
+
+[data-theme="dark"] .ambient-layer .amb-ring {
+  fill: var(--paper);
+}
+
+.ambient-layer.on-dark .amb-dot,
+[data-theme="dark"] .ambient-layer .amb-dot {
+  fill: var(--accent);
+  opacity: 0.82;
+}
+
+.ambient-layer.on-dark .amb-pulse.p1,
+.ambient-layer.on-dark .amb-pulse.p3,
+[data-theme="dark"] .ambient-layer .amb-pulse.p1,
+[data-theme="dark"] .ambient-layer .amb-pulse.p3 {
+  stroke: var(--accent);
+  opacity: 0.88;
+}
+
+.ambient-layer.on-dark .amb-pulse.p2,
+.ambient-layer.on-dark .amb-pulse.p4,
+[data-theme="dark"] .ambient-layer .amb-pulse.p2,
+[data-theme="dark"] .ambient-layer .amb-pulse.p4 {
+  stroke: #c79ef0;
+  opacity: 0.82;
+}
+
+.ambient-pricing {
+  z-index: 1;
+}
+
+.ambient-band > :not(.ambient-layer) {
+  position: relative;
+}
+
+#features .wrap,
+#setup .wrap,
+#pricing .wrap {
+  position: relative;
+  z-index: 2;
+}
+
+@keyframes amb-signal {
+  to {
+    stroke-dashoffset: -0.87;
+  }
+}
+
+@keyframes amb-breathe {
+  from {
+    opacity: 0.38;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+
+.beam-paused .amb-pulse,
+.beam-paused .amb-dot {
+  animation-play-state: paused !important;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .amb-pulse,
+  .amb-dot {
+    animation: none;
+  }
+  .amb-pulse {
+    opacity: 0;
+  }
+}
+
+/* Keep mobile layout crisp and uncluttered (mirrors .faq-deco) */
+@media (max-width: 900px) {
+  .ambient-layer {
+    display: none;
+  }
+}

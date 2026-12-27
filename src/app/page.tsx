@@ -4,6 +4,7 @@ import { SiteHeader } from '@/components/layout/SiteHeader';
 import { BootIntro } from '@/components/sections/BootIntro';
 import { HeroSection } from '@/components/sections/HeroSection';
 import { CompatBar } from '@/components/sections/CompatBar';
+import { SectionAmbient } from '@/components/sections/SectionAmbient';
 import { PrixRuntime } from '@/components/runtime/PrixRuntime';
 import { DemoModal } from '@/components/runtime/DemoModal';
 
@@ -58,12 +59,30 @@ export default function HomePage() {
             <CompatBar />
           </div>
         </div>
-        <WorkflowSection />
-        <FeaturesSection />
-        <ImpactSection />
-        <TestimonialsSection />
-        <SetupSection />
-        <PricingSection />
+        <div className="ambient-band">
+          <SectionAmbient variant="workflow" />
+          <WorkflowSection />
+        </div>
+        <div className="ambient-band">
+          <FeaturesSection />
+          <SectionAmbient variant="features" />
+        </div>
+        <div className="ambient-band">
+          <SectionAmbient variant="impact" />
+          <ImpactSection />
+        </div>
+        <div className="ambient-band">
+          <SectionAmbient variant="testimonials" />
+          <TestimonialsSection />
+        </div>
+        <div className="ambient-band">
+          <SetupSection />
+          <SectionAmbient variant="setup" />
+        </div>
+        <div className="ambient-band">
+          <PricingSection />
+          <SectionAmbient variant="pricing" />
+        </div>
         <FaqSection />
         <ContactSection />
       </main>

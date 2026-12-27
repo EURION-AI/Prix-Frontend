@@ -442,7 +442,7 @@ export function initHorizon(scope) {
   if ("IntersectionObserver" in window) {
     const io = scope.observer(IntersectionObserver, (entries) => {
       for (const entry of entries) horizon.classList.toggle("in-view", entry.isIntersecting);
-    }, { rootMargin: "120px 0px" });
+    }, { rootMargin: "400px 0px" });
     io.observe(horizon);
   } else {
     horizon.classList.add("in-view");

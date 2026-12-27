@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import { SITE } from '@/lib/site';
 
 /**
@@ -8,6 +9,16 @@ import { SITE } from '@/lib/site';
  */
 export function SiteFooter({ subpage = false }: { subpage?: boolean } = {}) {
   const p = subpage ? '/' : '';
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [sceneReady, setSceneReady] = useState(false);
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setSceneReady(true);
+    }
+  }, []);
+
   return (
     <footer>
       <div className="wrap end-grid">
@@ -80,7 +91,7 @@ export function SiteFooter({ subpage = false }: { subpage?: boolean } = {}) {
       </div>
       <div className="horizon" aria-hidden="true">
         <div className="sunset" />
-        <div className="horizon-scene">
+        <div className="horizon-scene" data-ready={sceneReady ? 'true' : 'false'}>
           <svg
             className="horizon-sky"
             viewBox="0 0 1800 505"
@@ -89,12 +100,16 @@ export function SiteFooter({ subpage = false }: { subpage?: boolean } = {}) {
             aria-hidden="true"
           />
           <img
+            ref={imgRef}
             src="/assets/images/waterfront.svg?v=2"
-            loading="lazy"
-            decoding="async"
+            loading="eager"
+            decoding="sync"
+            fetchPriority="low"
             width={1800}
             height={505}
             alt=""
+            onLoad={() => setSceneReady(true)}
+            onError={() => setSceneReady(true)}
           />
           <svg
             className="horizon-live"

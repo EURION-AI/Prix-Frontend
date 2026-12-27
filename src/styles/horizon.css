@@ -1,10 +1,20 @@
 /* Live atmospheric animations for the footer waterfront poster. */
-.horizon-scene{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
-.horizon-scene .horizon-sky,.horizon-scene .horizon-live{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;overflow:visible}
+.horizon{contain:layout paint style;transform:translateX(-50%) translateZ(0);backface-visibility:hidden}
+.horizon-scene{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;transform:translateZ(0);backface-visibility:hidden}
+.horizon-scene .horizon-sky,.horizon-scene .horizon-live{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;overflow:hidden;transform:translateZ(0);backface-visibility:hidden}
 .horizon-scene .horizon-sky{z-index:1}
-.horizon-scene img{z-index:2}
-.horizon-scene .horizon-live{z-index:3}
-.horizon:after{z-index:4}
+.horizon-scene img{z-index:2;transform:translateZ(0);backface-visibility:hidden}
+.horizon-scene .horizon-live{z-index:3;opacity:0;transition:opacity .28s ease-out}
+.horizon-scene[data-ready="true"] .horizon-live{opacity:1}
+.horizon .sunset{will-change:transform;backface-visibility:hidden}
+.horizon:after{z-index:4;transform:translateZ(0);backface-visibility:hidden}
+
+/* Avoid expensive mobile box-shadow blur repaints and filter flicker on rapid scroll. */
+@media(max-width:760px){
+  .horizon .sunset{animation:none!important}
+  .still:not(.beam-paused) .horizon.in-view .sunset,
+  [data-theme=dark] .still:not(.beam-paused) .horizon.in-view .sunset{animation:none!important}
+}
 
 /* Move dark-mode tint onto the shared wrapper so live layers match the painted scene. */
 [data-theme=dark] .horizon img{filter:none}
