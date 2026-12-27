@@ -5,6 +5,13 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
 import { UsageMeter } from '@/components/dashboard/UsageMeter';
+import { EntitlementsCard } from '@/components/dashboard/EntitlementsCard';
+import { PrixConfigEditor } from '@/components/dashboard/PrixConfigEditor';
+import { VerificationJobs } from '@/components/dashboard/VerificationJobs';
+import { RepoIntelligence } from '@/components/dashboard/RepoIntelligence';
+import { ConnectedApps } from '@/components/dashboard/ConnectedApps';
+import { AutonomousRuns } from '@/components/dashboard/AutonomousRuns';
+import { TeamOrganizations } from '@/components/dashboard/TeamOrganizations';
 import { useAuth, type AuthUser } from '@/components/providers/AuthProvider';
 import { FREE_MAX_REPOS, PLAN_META } from '@/lib/pricing';
 
@@ -312,6 +319,21 @@ function DashboardInner() {
         </div>
       </div>
 
+      <EntitlementsCard key={'ent-' + user.githubId} />
+      <VerificationJobs key={user.githubId} />
+      <RepoIntelligence
+        key={'intel-' + user.githubId}
+        repos={repos.filter((r) => user.selectedRepos.includes(r.full_name) && r.appInstalled !== false)}
+      />
+      <ConnectedApps
+        key={'conn-' + user.githubId}
+        repos={repos.filter((r) => user.selectedRepos.includes(r.full_name) && r.appInstalled !== false)}
+      />
+      <AutonomousRuns
+        key={'auto-' + user.githubId}
+        repos={repos.filter((r) => user.selectedRepos.includes(r.full_name) && r.appInstalled !== false)}
+      />
+      <TeamOrganizations key={'teams-' + user.githubId} />
       <div className="app-card">
         <div className="app-toolbar">
           <input
@@ -358,6 +380,7 @@ function DashboardInner() {
                 <div key={repo.id} className={`app-repo-row${selected ? ' selected' : ''}`}>
                   <div>
                     <div className="app-repo-name">{repo.full_name}</div>
+                    {selected && !inactive && !missingApp && <PrixConfigEditor key={user.githubId+'-'+repo.id} repo={repo.full_name} repositoryId={repo.id} />}
                     <div className="app-repo-meta">
                       <span className={`app-badge ${repo.private ? '' : 'app-badge-green'}`}>
                         {repo.private ? 'Private' : 'Public'}
