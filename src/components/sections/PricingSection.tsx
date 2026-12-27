@@ -97,7 +97,16 @@ function PriceCard({
   );
 }
 
+type PlanGroup = 'free' | 'pro' | 'team';
+
+const PLAN_GROUPS: { id: PlanGroup; label: string }[] = [
+  { id: 'free', label: 'Free' },
+  { id: 'pro', label: 'Pro' },
+  { id: 'team', label: 'Team' },
+];
+
 export function PricingSection({ standalone = false }: { standalone?: boolean }) {
+  const [planGroup, setPlanGroup] = useState<PlanGroup>('pro');
   const [region, setRegion] = useState<Region>('US');
   const { user, authenticated } = useAuth();
 
@@ -217,8 +226,9 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
     },
   ];
 
-  const topTiers = [tiers[0], tiers[2], tiers[3]];    // Free, Pro, Pro+ (featured)
-  const bottomTiers = [tiers[1], tiers[4]];           // Starter, Team
+  const freeTier = tiers[0];
+  const proTiers = [tiers[1], tiers[2], tiers[3]];    // Starter, Pro, Pro+ (featured)
+  const teamTier = tiers[4];
 
   return (
     <section
@@ -232,6 +242,24 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
           <h2 id="pricing-heading" className="pricing-title">
             Find the <span className="pricing-plan-mark">plan</span> that works for you.
           </h2>
+        </div>
+
+        <div className="pricing-controls-row">
+          <div className="pricing-group-tabs" role="tablist" aria-label="Plan category">
+            {PLAN_GROUPS.map((group) => (
+              <button
+                key={group.id}
+                id={`pricing-tab-${group.id}`}
+                type="button"
+                role="tab"
+                aria-selected={planGroup === group.id}
+                aria-controls={`pricing-panel-${group.id}`}
+                onClick={() => setPlanGroup(group.id)}
+              >
+                {group.label}
+              </button>
+            ))}
+          </div>
 
           <div className="pricing-toggle" role="group" aria-label="Currency region">
             {(['US', 'IN', 'GB', 'EU'] as Region[]).map((reg) => (
@@ -247,17 +275,40 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
           </div>
         </div>
 
-        <div className="pricing-grid-top">
-          {topTiers.map((tier) => (
-            <PriceCard key={tier.id} tier={tier} />
-          ))}
-        </div>
+        {planGroup === 'pro' && (
+          <div
+            id="pricing-panel-pro"
+            role="tabpanel"
+            aria-labelledby="pricing-tab-pro"
+            className="pricing-grid-pro"
+          >
+            {proTiers.map((tier) => (
+              <PriceCard key={tier.id} tier={tier} />
+            ))}
+          </div>
+        )}
 
-        <div className="pricing-grid-bottom-full">
-          {bottomTiers.map((tier) => (
-            <PriceCard key={tier.id} tier={tier} wide />
-          ))}
-        </div>
+        {planGroup === 'free' && (
+          <div
+            id="pricing-panel-free"
+            role="tabpanel"
+            aria-labelledby="pricing-tab-free"
+            className="pricing-grid-single"
+          >
+            <PriceCard tier={freeTier} wide />
+          </div>
+        )}
+
+        {planGroup === 'team' && (
+          <div
+            id="pricing-panel-team"
+            role="tabpanel"
+            aria-labelledby="pricing-tab-team"
+            className="pricing-grid-single"
+          >
+            <PriceCard tier={teamTier} wide />
+          </div>
+        )}
 
         <p className="pricing-footnote">
           <span>
