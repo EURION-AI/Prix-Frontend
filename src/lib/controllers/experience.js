@@ -1,26 +1,6 @@
-/* Migrated verbatim from PRIX static frontend src/scripts/experience.js */
-export function initExperience() {
-  if (typeof window === 'undefined') return;
-  const key = '__prix_initExperience';
-  if (window[key]) return;
-  window[key] = true;
-(() => {
+export function initExperience(scope) {
   const $=selector=>document.querySelector(selector);
   const all=selector=>Array.from(document.querySelectorAll(selector));
-  const root=document.documentElement;
-  const themeButton=$("#theme");
-  function setTheme(value){
-    root.dataset.theme=value;
-    const label=value==="dark"?"Switch to light mode":"Switch to dark mode";
-    themeButton.setAttribute("aria-label",label);
-    themeButton.title=label;
-  }
-  setTheme(root.dataset.theme);
-  themeButton.onclick=()=>{
-    const value=root.dataset.theme==="dark"?"light":"dark";
-    setTheme(value);
-    try{localStorage.setItem("prix-theme",value)}catch{}
-  };
 
   // Run both versions of the default against the selected sample input.
   for(const b of all("[data-qty]")){
@@ -55,7 +35,12 @@ export function initExperience() {
   const columns=[document.createElement("div"),document.createElement("div")];
   columns.forEach(column=>column.className="faq-stack");
   $(".questions").prepend(...columns);
-  document.addEventListener("keydown",e=>{
+  const list = $(".questions");
+  scope.onDispose(() => {
+    list.append(...questions);
+    columns.forEach(column => column.remove());
+  });
+  scope.listen(document,"keydown",e=>{
     if(e.key!=="/" || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input,textarea,[contenteditable]"))return;
     const bounds=$("#faq").getBoundingClientRect();
     if(bounds.top>innerHeight || bounds.bottom<0 || $("#faq").inert)return;
@@ -87,7 +72,5 @@ export function initExperience() {
   search.oninput=()=>filter($('.filters [aria-pressed=true]').textContent);
   $(".no-hits button").onclick=()=>{search.value="";filter("All");search.focus()};
   filter("All");
-
-})();
 
 }

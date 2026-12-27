@@ -1,10 +1,4 @@
-/* Migrated verbatim from PRIX static frontend src/scripts/main.js */
-export function initMain() {
-  if (typeof window === 'undefined') return;
-  const key = '__prix_initMain';
-  if (window[key]) return;
-  window[key] = true;
-(() => {
+export function initMain(scope) {
   const $ = selector => document.querySelector(selector);
   const all = selector => Array.from(document.querySelectorAll(selector));
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -64,13 +58,13 @@ export function initMain() {
     toggle.setAttribute("aria-label",open ? "Close menu" : "Open menu");
   }
   toggle.onclick = () => menu(!nav.classList.contains("open"));
-  document.addEventListener("keydown",e=>{
+  scope.listen(document,"keydown",e=>{
     if(e.key === "Escape" && nav.classList.contains("open")) {
       menu(false);
       toggle.focus();
     }
   });
-  for(const type of ["pointerdown","focusin"]) document.addEventListener(type,e=>{
+  for(const type of ["pointerdown","focusin"]) scope.listen(document,type,e=>{
     if(!mast.contains(e.target)) menu(false);
   });
   function trackLink(link) {
@@ -103,7 +97,7 @@ export function initMain() {
     });
     $("#scene-name").textContent = "0"+(i+1)+" / 04 · "+steps[i].querySelector(".step-name").textContent;
     next.textContent = i===3 ? "Start over" : "Next step";
-    if(!scrollReview)requestAnimationFrame(()=>traceProgress(i/3));
+    if(!scrollReview)scope.frame(()=>traceProgress(i/3));
     story.dispatchEvent(new CustomEvent("reviewstep",{detail:i}));
   }
   function setExample(applied) {
@@ -125,8 +119,8 @@ export function initMain() {
     player.querySelector("span").textContent=held?"Resume":"Pause";
   }
   function pause() {
-    clearTimeout(timer);
-    clearTimeout(applyTimer);
+    scope.clearDelay(timer);
+    scope.clearDelay(applyTimer);
     meterAnimation?.cancel();
     story.dispatchEvent(new Event("holdtyping"));
   }
@@ -139,8 +133,8 @@ export function initMain() {
     if(!watching||document.hidden||held)return;
     if(!changed)story.dispatchEvent(new Event("resumetyping"));
     meterAnimation=meter.animate([{transform:"scaleX(0)"},{transform:"scaleX(1)"}],{duration,fill:"forwards"});
-    if(i===3)applyTimer=setTimeout(()=>setExample(true),2350);
-    timer=setTimeout(()=>play((i+1)%steps.length),duration);
+    if(i===3)applyTimer=scope.delay(()=>setExample(true),2350);
+    timer=scope.delay(()=>play((i+1)%steps.length),duration);
   }
   sample.onclick=()=>{
     if(!scrollReview)held=true;
@@ -165,10 +159,10 @@ export function initMain() {
     const raw=progress*steps.length;
     const i=Math.min(steps.length-1,Math.floor(raw));
     if(i!==active){
-      clearTimeout(applyTimer);
+      scope.clearDelay(applyTimer);
       if(active===3||i===3)setExample(false);
       select(i);
-      if(i===3)applyTimer=setTimeout(()=>setExample(true),2350);
+      if(i===3)applyTimer=scope.delay(()=>setExample(true),2350);
     }
     traceProgress(raw/(steps.length-1));
     meter.style.transform="scaleX("+progress+")";
@@ -194,8 +188,8 @@ export function initMain() {
         scrollReview=ScrollTrigger.create({
           id:"sample-review",trigger:story,
           start:()=>"top "+(pinY-space)+"px",end:()=>"+="+travel,
-          onUpdate:showProgress,onRefresh:showProgress,
-          onRefreshInit:sizeChapter
+          onUpdate:scope.guard(showProgress),onRefresh:scope.guard(showProgress),
+          onRefreshInit:scope.guard(sizeChapter)
         });
         showProgress(scrollReview);
       }else{
@@ -231,24 +225,24 @@ export function initMain() {
     };
   });
   const stopNavigation = ()=>{navigating=false};
-  for(const event of ["wheel","touchmove"]) window.addEventListener(event,stopNavigation,{passive:true});
-  window.addEventListener("pointerdown",e=>{if(e.clientX>=root.clientWidth)stopNavigation()});
-  document.addEventListener("keydown",e=>{
+  for(const event of ["wheel","touchmove"]) scope.listen(window,event,stopNavigation,{passive:true});
+  scope.listen(window,"pointerdown",e=>{if(e.clientX>=root.clientWidth)stopNavigation()});
+  scope.listen(document,"keydown",e=>{
     if(!e.defaultPrevented && ["PageDown","PageUp","ArrowUp","ArrowDown","Home","End"," "].includes(e.key) &&
        !(e.key===" " && e.target.closest("button,summary")))stopNavigation();
   });
-  new IntersectionObserver(([entry])=>{
+  scope.observer(IntersectionObserver, ([entry])=>{
     watching=entry.isIntersecting && entry.intersectionRatio>=.36;
     if(scrollReview)return;
     if(watching)play(held?active:0);
     else pause();
   },{threshold:.36}).observe($(".review"));
-  document.addEventListener("visibilitychange",()=>{if(scrollReview)return;if(document.hidden)pause();else if(watching)play()});
+  scope.listen(document,"visibilitychange",()=>{if(scrollReview)return;if(document.hidden)pause();else if(watching)play()});
   function measure() {
     trackLayout=null;
     inset = parseFloat(getComputedStyle(root).scrollPaddingTop)||mast.offsetHeight;
     chapterLayout();
-    if(!scrollReview)requestAnimationFrame(()=>traceProgress(active/3));
+    if(!scrollReview)scope.frame(()=>traceProgress(active/3));
     trackLink(previewLink||activeLink);
     scroller?.resize();
     requestUpdate();
@@ -277,7 +271,7 @@ export function initMain() {
   function requestUpdate(){
     if(pending)return;
     pending=true;
-    requestAnimationFrame(render);
+    scope.frame(render);
   }
   function motionSetup() {
     scroller?.destroy();
@@ -315,15 +309,15 @@ export function initMain() {
     }
     measure();
   }
-  document.addEventListener("prix-seek",e=>move(e.detail,true));
-  document.addEventListener("prix-home",()=>{
+  scope.listen(document,"prix-seek",e=>move(e.detail,true));
+  scope.listen(document,"prix-home",()=>{
     stopNavigation();
-    if(location.hash)history.replaceState(null,"",location.pathname+location.search);
+    if(location.hash)history.replaceState(history.state,"",location.pathname+location.search);
     move(0,true);
   });
-  all('a[href^="#"]').forEach(link=>link.addEventListener("click",e=>{
+  all('a[href^="#"]').forEach(link=>scope.listen(link,"click",e=>{
     if(e.metaKey||e.shiftKey||e.ctrlKey||e.altKey)return;
-    const target = $(link.hash);
+    const target = document.getElementById(link.hash.slice(1));
     if(!target)return;
     e.preventDefault();
     menu(false);
@@ -341,14 +335,14 @@ export function initMain() {
       navigating=false;
       target.setAttribute("tabindex","-1");
       target.focus({preventScroll:true});
-      target.addEventListener("blur",()=>target.removeAttribute("tabindex"),{once:true});
+      scope.listen(target,"blur",()=>target.removeAttribute("tabindex"),{once:true});
     });
   }));
-  window.addEventListener("scroll",requestUpdate,{passive:true});
-  window.addEventListener("resize",measure);
-  window.addEventListener("popstate",()=>{stopNavigation();requestUpdate()});
-  motion.addEventListener("change",motionSetup);
-  mobile.addEventListener("change",()=>menu(false));
+  scope.listen(window,"scroll",requestUpdate,{passive:true});
+  scope.listen(window,"resize",measure);
+  scope.listen(window,"popstate",()=>{stopNavigation();requestUpdate()});
+  scope.listen(motion,"change",motionSetup);
+  scope.listen(mobile,"change",()=>menu(false));
 
   // The workflow is always plain text when copied. No keys or network calls are needed.
   const providers = {
@@ -425,11 +419,13 @@ export function initMain() {
   };
   for(const b of all("[data-provider]"))b.onclick=()=>chooseProvider(b.dataset.provider);
   copyButton.onclick=async()=>{
-    clearTimeout(copyTimer);
+    scope.clearDelay(copyTimer);
     try{
       await navigator.clipboard.writeText(config.textContent+"\n");
+      if (scope.signal.aborted) return;
       labelCopy("Copied");
     }catch{
+      if (scope.signal.aborted) return;
       const range=document.createRange();
       range.selectNodeContents(config);
       const selection=getSelection();
@@ -440,16 +436,25 @@ export function initMain() {
       if(ok)selection.removeAllRanges();
       labelCopy(ok ? "Copied" : "Select & copy");
     }
-    copyTimer=setTimeout(()=>labelCopy(),2300);
+    copyTimer=scope.delay(()=>labelCopy(),2300);
   };
+  scope.onDispose(() => {
+    pause();
+    scope.clearDelay(copyTimer);
+    scroller?.destroy();
+    scrollReview?.kill();
+    if (tickLenis) {
+      gsap.ticker.remove(tickLenis);
+      gsap.ticker.lagSmoothing(500, 33);
+    }
+    root.classList.remove("enhanced");
+  });
   root.classList.add("enhanced");
   chooseProvider("Groq");
   select(0);
   playbackLabel();
   setExample(false);
   motionSetup();
-  document.fonts.ready.then(measure);
-  new ResizeObserver(measure).observe(stage);
-})();
-
+  document.fonts.ready.then(scope.guard(measure));
+  scope.observer(ResizeObserver, measure).observe(stage);
 }

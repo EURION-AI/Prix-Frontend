@@ -1,14 +1,12 @@
-/* Migrated verbatim from PRIX static frontend src/scripts/horizon.js */
-export function initHorizon() {
-  if (typeof window === 'undefined') return;
-  const key = '__prix_initHorizon';
-  if (window[key]) return;
-  window[key] = true;
-(() => {
+export function initHorizon(scope) {
   const horizon = document.querySelector(".horizon");
   const skySvg = document.querySelector(".horizon-sky");
   const liveSvg = document.querySelector(".horizon-live");
   if (!horizon || !skySvg || !liveSvg) return;
+  scope.onDispose(() => {
+    skySvg.replaceChildren();
+    liveSvg.replaceChildren();
+  });
 
   const NS = "http://www.w3.org/2000/svg";
   const el = (tag, attrs = {}, parent = null) => {
@@ -442,13 +440,11 @@ export function initHorizon() {
 
   // Activate animations smoothly once visible (and immediately if already near viewport).
   if ("IntersectionObserver" in window) {
-    const io = new IntersectionObserver((entries) => {
+    const io = scope.observer(IntersectionObserver, (entries) => {
       for (const entry of entries) horizon.classList.toggle("in-view", entry.isIntersecting);
     }, { rootMargin: "120px 0px" });
     io.observe(horizon);
   } else {
     horizon.classList.add("in-view");
   }
-})();
-
 }

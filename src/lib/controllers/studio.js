@@ -1,10 +1,4 @@
-/* Migrated verbatim from PRIX static frontend src/scripts/studio.js */
-export function initStudio() {
-  if (typeof window === 'undefined') return;
-  const key = '__prix_initStudio';
-  if (window[key]) return;
-  window[key] = true;
-(() => {
+export function initStudio(scope) {
   const $=q=>document.querySelector(q);
   const all=q=>Array.from(document.querySelectorAll(q));
   const icon=(el,id)=>el.querySelector("use").setAttribute("href","#"+id);
@@ -44,7 +38,7 @@ export function initStudio() {
   }
   paintReceipt(false);
   repair.onclick=()=>paintReceipt(repair.getAttribute("aria-pressed")!=="true");
-  document.addEventListener("prix-home",()=>paintReceipt(false));
+  scope.listen(document,"prix-home",()=>paintReceipt(false));
 
   // The YAML and sample source stay complete while a mask reveals each line.
   const studio=$(".studio"), code=$("#yaml"), sample=$("#sample-code code");
@@ -149,7 +143,7 @@ export function initStudio() {
   }
   buildSample();
   all("[data-tab]").forEach(b=>b.onclick=()=>{showFile(b.dataset.tab)});
-  code.addEventListener("regenerated",()=>{
+  scope.listen(code,"regenerated",()=>{
     const trigger=document.activeElement;
     const start=trigger?.id==="replies"?1:trigger?.id==="inline-review"?code.children.length-4:code.children.length-3;
     showFile("yaml",false);
@@ -158,8 +152,8 @@ export function initStudio() {
     writeLog("Updated prix.yml · "+$("#provider-label").textContent+" · "+code.children.length+" lines","success");
   });
   
-  $("#copy").addEventListener("click",finishTyping);
-  $("#download").addEventListener("click",finishTyping);
+  scope.listen($("#copy"),"click",finishTyping);
+  scope.listen($("#download"),"click",finishTyping);
   const runTest=qty=>{
     studio.dispatchEvent(new Event("prix-test"));
     const value=fixed?(qty??1):(qty||1);
@@ -220,9 +214,9 @@ export function initStudio() {
   // the workbench AND only while the hovered pane can still scroll in that direction.
   let wbEngaged=false;
   const SCROLLABLE_SEL=".wb-pane,.editor pre,.wb-view,.terminal-body,.wb-panel-body";
-  studio.addEventListener("pointerdown",()=>{wbEngaged=true;studio.classList.add("is-engaged")});
-  studio.addEventListener("pointerleave",()=>{wbEngaged=false;studio.classList.remove("is-engaged")});
-  studio.addEventListener("wheel",e=>{
+  scope.listen(studio,"pointerdown",()=>{wbEngaged=true;studio.classList.add("is-engaged")});
+  scope.listen(studio,"pointerleave",()=>{wbEngaged=false;studio.classList.remove("is-engaged")});
+  scope.listen(studio,"wheel",e=>{
     if(studio.classList.contains("maximized"))return;
     if(!wbEngaged)return;
     const pane=e.target.closest?.(SCROLLABLE_SEL);
@@ -238,11 +232,11 @@ export function initStudio() {
     }
   },{passive:true});
   // Keep vertical wheel scrolling unlocked on mobile/touch when inline
-  document.addEventListener("pointerdown",e=>{
+  scope.listen(document,"pointerdown",e=>{
     if(wbEngaged&&!studio.contains(e.target)){wbEngaged=false;studio.classList.remove("is-engaged")}
   });
   screen.onclick=()=>zoom(!studio.classList.contains("maximized"));
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&studio.classList.contains("maximized"))zoom(false)});
+  scope.listen(document,"keydown",e=>{if(e.key==="Escape"&&studio.classList.contains("maximized"))zoom(false)});
   const demoButton=$("#auto-run");
   let task=0,watchEditor=false,manualStop=false,ended=false;
   let waitUntil=0,waitingFor=0,nextTimer,ghost;
@@ -298,27 +292,27 @@ export function initStudio() {
     step.fn();
     waitingFor=step.delay;
     waitUntil=performance.now()+waitingFor;
-    nextTimer=setTimeout(advance,waitingFor);
+    nextTimer=scope.delay(advance,waitingFor);
   }
   function synchronize(){
     demoLabel();
     if(ended)return;
     if(manualStop||!watchEditor||document.hidden){
       if(nextTimer!==null&&nextTimer!==undefined){
-        clearTimeout(nextTimer);nextTimer=null;
+        scope.clearDelay(nextTimer);nextTimer=null;
         waitingFor=Math.max(0,waitUntil-performance.now());
       }
       typeTimeline?.pause();
     }else if(!nextTimer){
       typeTimeline?.resume();
       waitUntil=performance.now()+waitingFor;
-      nextTimer=setTimeout(advance,waitingFor);
+      nextTimer=scope.delay(advance,waitingFor);
     }
   }
   function interrupt(){
     if(ended)return;
     ended=true;
-    clearTimeout(nextTimer);nextTimer=null;
+    scope.clearDelay(nextTimer);nextTimer=null;
     ghost?.remove();ghost=null;
     $("#command").hidden=false;
     finishTyping();
@@ -331,7 +325,7 @@ export function initStudio() {
     }else manualStop=!manualStop;
     synchronize();
   };
-  for(const e of ["click","keydown","focusin"])studio.addEventListener(e,event=>{
+  for(const e of ["click","keydown","focusin"])scope.listen(studio,e,event=>{
     if(event.target.closest("button,input,label,a")&&!event.target.closest("#auto-run,#screen-toggle,#type-again"))interrupt();
   },true);
   $("#type-again").onclick=()=>{
@@ -339,14 +333,17 @@ export function initStudio() {
     interrupt();
     if(!writing)typeLines();else finishTyping();
   };
-  document.addEventListener("visibilitychange",synchronize);
+  scope.listen(document,"visibilitychange",synchronize);
 
-  new IntersectionObserver(([entry])=>{
+  scope.observer(IntersectionObserver, ([entry])=>{
     watchEditor=entry.isIntersecting&&entry.intersectionRatio>=.42;
     synchronize();
   },{threshold:.42,rootMargin:"-60px 0px 0px"}).observe($(".editor"));
-  document.addEventListener("prix-motion",finishTyping);
-  reduce.addEventListener("change",finishTyping);
-})();
+  scope.listen(document,"prix-motion",finishTyping);
+  scope.listen(reduce,"change",finishTyping);
 
+  scope.onDispose(() => {
+    typeTimeline?.kill();
+    document.body.classList.remove("studio-open");
+  });
 }

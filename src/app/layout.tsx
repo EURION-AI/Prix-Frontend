@@ -98,10 +98,7 @@ export const metadata: Metadata = {
 const PREPAINT_SCRIPT = `
 (() => {
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-  try {
-    if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
-  } catch {}
-  window.scrollTo(0, 0);
+  if (!location.hash) window.scrollTo(0, 0);
   document.documentElement.classList.add("booting");
   // Safety release if client scripts fail to initialize quickly
   setTimeout(() => document.documentElement.classList.remove("booting"), 2800);

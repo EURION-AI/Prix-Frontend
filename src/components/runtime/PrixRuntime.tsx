@@ -1,6 +1,14 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
+import { createRuntimeScope } from '@/lib/controllers/runtimeScope';
+
+interface AnimationContext {
+  add(callback: () => void): void;
+  kill(): void;
+}
+
+declare const gsap: { context(callback: () => void): AnimationContext };
 
 function loadScriptOnce(src: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -22,7 +30,10 @@ function loadScriptOnce(src: string): Promise<void> {
       script.dataset.loaded = 'true';
       resolve();
     }, { once: true });
-    script.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)), { once: true });
+    script.addEventListener('error', () => {
+      script.remove();
+      reject(new Error(`Failed to load ${src}`));
+    }, { once: true });
     document.body.appendChild(script);
   });
 }
@@ -33,21 +44,14 @@ function loadScriptOnce(src: string): Promise<void> {
  * 2. Dynamically imports each feature controller as its own JS chunk in exact dependency order.
  */
 export function PrixRuntime() {
-  useEffect(() => {
-    let cancelled = false;
+  useLayoutEffect(() => {
+    const scope = createRuntimeScope();
 
     async function boot() {
-      try {
-        await loadScriptOnce('/assets/vendor/gsap.min.js');
-        await loadScriptOnce('/assets/vendor/ScrollTrigger.min.js');
-        await loadScriptOnce('/assets/vendor/lenis.min.js');
-      } catch (err) {
-        console.error('[PRIX] Vendor script load error:', err);
-        document.documentElement.classList.remove('booting');
-        return;
-      }
-
-      if (cancelled) return;
+      await loadScriptOnce('/assets/vendor/gsap.min.js');
+      await loadScriptOnce('/assets/vendor/ScrollTrigger.min.js');
+      await loadScriptOnce('/assets/vendor/lenis.min.js');
+      if (scope.signal.aborted) return;
 
       // Code-split dynamic imports matching the exact execution order of the original static page
       const [
@@ -70,26 +74,35 @@ export function PrixRuntime() {
         import('@/lib/controllers/horizon'),
       ]);
 
-      if (cancelled) return;
+      if (scope.signal.aborted) return;
 
-      initMain();
-      initExperience();
-      initStudio();
-      initMotion();
-      initPassages();
-      initNetwork();
-      initWorkbench();
-      initHorizon();
+      // Collect only this visit's GSAP timelines and ScrollTriggers.
+      const context = gsap.context(() => {});
+      // Kill without replaying tween callbacks during navigation.
+      scope.onDispose(() => context.kill());
+      context.add(() => {
+        initMain(scope);
+        initExperience(scope);
+        initStudio(scope);
+        initMotion(scope);
+        initPassages(scope);
+        initNetwork(scope);
+        initWorkbench(scope);
+        initHorizon(scope);
+      });
 
       // Release static pre-paint cover once motion and interactive controllers are initialized
       document.documentElement.classList.remove('booting');
     }
 
-    boot();
+    boot().catch((error) => {
+      if (scope.signal.aborted) return;
+      scope.dispose();
+      document.documentElement.classList.remove('booting');
+      console.error('[PRIX] Homepage initialization failed', error);
+    });
 
-    return () => {
-      cancelled = true;
-    };
+    return scope.dispose;
   }, []);
 
   return null;

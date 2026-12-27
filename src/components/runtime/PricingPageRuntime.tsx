@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
+import { createRuntimeScope } from '@/lib/controllers/runtimeScope';
 
 /**
  * Lightweight runtime strictly for standalone subpages (e.g. /pricing).
@@ -8,12 +9,14 @@ import { useEffect } from 'react';
  * Theme toggle and mobile nav drawer are handled directly in React inside SiteHeader.
  */
 export function PricingPageRuntime() {
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.classList.remove('booting');
 
+    const scope = createRuntimeScope();
     import('@/lib/controllers/horizon').then(({ initHorizon }) => {
-      initHorizon();
+      if (!scope.signal.aborted) initHorizon(scope);
     });
+    return scope.dispose;
   }, []);
 
   return null;

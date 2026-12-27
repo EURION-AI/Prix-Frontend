@@ -1,10 +1,4 @@
-/* Migrated verbatim from PRIX static frontend src/scripts/network.js */
-export function initNetwork() {
-  if (typeof window === 'undefined') return;
-  const key = '__prix_initNetwork';
-  if (window[key]) return;
-  window[key] = true;
-(() => {
+export function initNetwork(scope) {
   const $=s=>document.querySelector(s);
   const all=s=>Array.from(document.querySelectorAll(s));
   const reduce=matchMedia("(prefers-reduced-motion:reduce)");
@@ -13,6 +7,7 @@ export function initNetwork() {
   // hover, automatic scene changes, or synthetic clicks from another control.
   const sound=$("#sound-key");
   let context,muted=false;
+  scope.onDispose(() => context?.close());
   try{muted=localStorage.getItem("prix-muted")==="true"}catch{}
   function soundLabel(){
     sound.title=muted?"Enable button sounds":"Mute button sounds";
@@ -47,7 +42,7 @@ export function initNetwork() {
     soundLabel();
     if(!muted)tap(3);
   };
-  document.addEventListener("click",e=>{
+  scope.listen(document,"click",e=>{
     const control=e.target.closest("a,button");
     if(!e.isTrusted||!control||control===sound||!control.closest(".mast,.hero,.launch,#explorer"))return;
     tap(Number(control.dataset.pad??(control.matches("a")?1:5)));
@@ -62,7 +57,7 @@ export function initNetwork() {
     center.setAttribute("aria-pressed",String(changed));
   }
   center.onclick=()=>repair.click();
-  new MutationObserver(syncKey).observe(repair,{attributes:true,attributeFilter:["aria-pressed"]});
+  scope.observer(MutationObserver, syncKey).observe(repair,{attributes:true,attributeFilter:["aria-pressed"]});
   all(".pad-link").forEach((pad,i)=>{
     const key=i===4?$(".machine .lid"):$(".cap-"+i);
     let dustTimer;
@@ -76,16 +71,16 @@ export function initNetwork() {
           {translate:"0 2px",offset:.78},
           {translate:"0 0"}
         ],{duration:360,easing:"cubic-bezier(.22,.68,.24,1)"});
-        clearTimeout(dustTimer);
-        dustTimer=setTimeout(()=>document.dispatchEvent(new Event("prix-dust")),55);
+        scope.clearDelay(dustTimer);
+        dustTimer=scope.delay(()=>document.dispatchEvent(new Event("prix-dust")),55);
       }else if(!reduce.matches){
         key.animate([{translate:"0 0"},{translate:"0 8px",offset:.29},{translate:"0 -3px",offset:.76},{translate:"0 0"}],{duration:255,easing:"ease-out"});
       }
     };
-    pad.addEventListener("pointerdown",press);
-    pad.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")press()});
-    for(const type of ["pointerenter","focus"])pad.addEventListener(type,()=>key?.classList.add("key-hover"));
-    for(const type of ["pointerleave","blur"])pad.addEventListener(type,()=>key?.classList.remove("key-hover"));
+    scope.listen(pad,"pointerdown",press);
+    scope.listen(pad,"keydown",e=>{if(e.key==="Enter"||e.key===" ")press()});
+    for(const type of ["pointerenter","focus"])scope.listen(pad,type,()=>key?.classList.add("key-hover"));
+    for(const type of ["pointerleave","blur"])scope.listen(pad,type,()=>key?.classList.remove("key-hover"));
   });
 
   const section=$("#explorer"),board=$(".routing"),svg=$(".net"),canvas=$(".stream");
@@ -98,6 +93,10 @@ export function initNetwork() {
   const rotor=$(".dial").animate([{transform:"rotate(0deg)"},{transform:"rotate(360deg)"}],
     {duration:14500,iterations:Infinity});
   rotor.pause();
+  scope.onDispose(() => {
+    cancelAnimationFrame(animation);
+    rotor.cancel();
+  });
   const ns="http://www.w3.org/2000/svg";
   function draw(container,tag,attrs){
     const node=document.createElementNS(ns,tag);
@@ -286,7 +285,7 @@ export function initNetwork() {
     palette();paintBeams();
   }
   function sync(delay=1670){
-    clearTimeout(clock);
+    scope.clearDelay(clock);
     const running=auto&&watching&&!document.hidden;
     if(running&&!animation){last=0;animation=requestAnimationFrame(tick)}
     if(!running){cancelAnimationFrame(animation);animation=0}
@@ -294,7 +293,7 @@ export function initNetwork() {
     play.title=auto?"Pause trace":"Play trace";
     play.setAttribute("aria-label",play.title);
     play.querySelector("use").setAttribute("href",auto?"#pause":"#play");
-    if(running)clock=setTimeout(()=>{
+    if(running)clock=scope.delay(()=>{
       const i=sequence.indexOf(selected);
       if(i===sequence.length-1)patched=!patched;
       selected=sequence[(i+1)%sequence.length];
@@ -311,13 +310,11 @@ export function initNetwork() {
     inspect("engine");
   });
   play.onclick=()=>{auto=!auto;sync()};
-  document.addEventListener("visibilitychange",()=>sync());
-  reduce.addEventListener("change",()=>sync());
-  new MutationObserver(()=>{palette();paintBeams()}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
-  new IntersectionObserver(([entry])=>{watching=entry.isIntersecting;sync()},{threshold:0}).observe(board);
-  new ResizeObserver(rebuild).observe(board);
-  document.fonts.ready.then(rebuild);
+  scope.listen(document,"visibilitychange",()=>sync());
+  scope.listen(reduce,"change",()=>sync());
+  scope.observer(MutationObserver, ()=>{palette();paintBeams()}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+  scope.observer(IntersectionObserver, ([entry])=>{watching=entry.isIntersecting;sync()},{threshold:0}).observe(board);
+  scope.observer(ResizeObserver, rebuild).observe(board);
+  document.fonts.ready.then(scope.guard(rebuild));
   paint();
-})();
-
 }

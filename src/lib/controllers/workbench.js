@@ -1,10 +1,4 @@
-/* Migrated verbatim from PRIX static frontend src/scripts/workbench.js */
-export function initWorkbench() {
-  if (typeof window === 'undefined') return;
-  const key = '__prix_initWorkbench';
-  if (window[key]) return;
-  window[key] = true;
-(() => {
+export function initWorkbench(scope) {
   const $=q=>document.querySelector(q);
   const all=q=>Array.from(document.querySelectorAll(q));
   const studio=$(".studio.wb");
@@ -272,7 +266,7 @@ export function initWorkbench() {
     }
   }
   wbTabs.forEach(b=>b.onclick=()=>showWbTab(b.dataset.wbTab));
-  baseTabs.forEach(b=>b.addEventListener("click",()=>showWbTab(null),true));
+  baseTabs.forEach(b=>scope.listen(b,"click",()=>showWbTab(null),true));
 
   let suppressAutoSwitch=false;
   // Keep studio.js automated tab switches cleanly visible when it switches tabs.
@@ -282,8 +276,8 @@ export function initWorkbench() {
       if(wbTab!==null)showWbTab(null);
     }
   };
-  new MutationObserver(syncFromStudio).observe(workflowPre,{attributes:true,attributeFilter:["hidden"]});
-  new MutationObserver(syncFromStudio).observe(samplePre,{attributes:true,attributeFilter:["hidden"]});
+  scope.observer(MutationObserver, syncFromStudio).observe(workflowPre,{attributes:true,attributeFilter:["hidden"]});
+  scope.observer(MutationObserver, syncFromStudio).observe(samplePre,{attributes:true,attributeFilter:["hidden"]});
 
   // Single continuous orthogonal SVG Git graph (GitKraken / VS Code Git Graph style).
   // Sharp vertical rails + 8px rounded 90-degree elbows, zero gaps, clean bridge cutouts.
@@ -478,7 +472,7 @@ export function initWorkbench() {
           samplePre.hidden=true;
           diffView.hidden=false;
           mcpView.hidden=true;
-          requestAnimationFrame(()=>{suppressAutoSwitch=false});
+          scope.frame(()=>{suppressAutoSwitch=false});
         }
         renderDiff();
         renderChecks();
@@ -575,7 +569,7 @@ export function initWorkbench() {
     $("#wb-copy-mcp").onclick=async e=>{
       try{await navigator.clipboard.writeText(JSON.stringify(payload,null,2));e.target.textContent="Copied ✓"}
       catch{e.target.textContent="Ready"}
-      setTimeout(()=>{if(e.target)e.target.textContent="Copy JSON"},1800);
+      scope.delay(()=>{if(e.target)e.target.textContent="Copy JSON"},1800);
     };
   }
   $("#wb-open-mcp-tab").onclick=()=>showWbTab("mcp");
@@ -617,7 +611,7 @@ export function initWorkbench() {
   }
 
   // Sync fix state if user runs `fix`/`reset` from terminal or changes provider
-  $("#history") && new MutationObserver(()=>{
+  $("#history") && scope.observer(MutationObserver, ()=>{
     const lastText=$("#history").lastElementChild?.textContent||"";
     if(lastText.includes("Replaced || with ??"))fixApplied=true;
     else if(lastText.includes("Restored the original sample"))fixApplied=false;
@@ -629,7 +623,7 @@ export function initWorkbench() {
 
   ["#inline-review","#replies"].forEach(sel=>{
     const el=$(sel);
-    if(el)el.addEventListener("change",()=>{if(wbTab==="mcp")renderMcp()});
+    if(el)scope.listen(el,"change",()=>{if(wbTab==="mcp")renderMcp()});
   });
 
   // Initial render
@@ -640,6 +634,4 @@ export function initWorkbench() {
   renderLog();
   setRail("commits");
   setPanel("terminal");
-})();
-
 }

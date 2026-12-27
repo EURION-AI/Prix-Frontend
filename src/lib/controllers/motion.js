@@ -1,10 +1,4 @@
-/* Migrated verbatim from PRIX static frontend src/scripts/motion.js */
-export function initMotion() {
-  if (typeof window === 'undefined') return;
-  const key = '__prix_initMotion';
-  if (window[key]) return;
-  window[key] = true;
-(() => {
+export function initMotion(scope) {
   const root=document.documentElement;
   const $=selector=>document.querySelector(selector);
   const all=selector=>Array.from(document.querySelectorAll(selector));
@@ -57,6 +51,7 @@ export function initMotion() {
     const el=ink.cloneNode(false);
     el.setAttribute("fill",i?"#593454":"#76861e");
     ink.before(el);
+    scope.onDispose(() => el.remove());
     return el;
   });
   relief.push(ink);
@@ -122,6 +117,7 @@ export function initMotion() {
       el.setAttribute("class",cloud?"powder":"spark");
       el.setAttribute("opacity","0");
       $(front?".dust-front":".dust-behind").appendChild(el);
+      scope.onDispose(() => el.remove());
       // Base wraps just outside the isometric bottom rim of the citron cap.
       const bx=cos*(154+k*18);
       const by=342+sin*(62+k*10);
@@ -193,7 +189,7 @@ export function initMotion() {
       onComplete:()=>{renderDust(clickDust,0,0);clickTween=null}
     });
   }
-  document.addEventListener("prix-dust",triggerClickDust);
+  scope.listen(document,"prix-dust",triggerClickDust);
   function electricity(){
     if(packets)packets.paused(!hasPower||pausedByUser||!showing||document.hidden);
   }
@@ -327,10 +323,10 @@ export function initMotion() {
       storyInk.fromTo(item,{clipPath:"inset(0 100% 0 0)"},{clipPath:"inset(0 0% 0 0)",ease:"steps("+Math.max(disabled?Math.ceil(width/3):width,1)+")",duration:time,clearProps:"clipPath"});
     }
   }
-  workflow.addEventListener("reviewstep",e=>{if(ready)writeStep(e.detail)});
-  workflow.addEventListener("holdtyping",()=>storyInk?.progress(1));
-  workflow.addEventListener("resumetyping",()=>{if(ready)writeStep(+workflow.dataset.current)});
-  sceneObserver=new IntersectionObserver(entries=>{
+  scope.listen(workflow,"reviewstep",e=>{if(ready)writeStep(e.detail)});
+  scope.listen(workflow,"holdtyping",()=>storyInk?.progress(1));
+  scope.listen(workflow,"resumetyping",()=>{if(ready)writeStep(+workflow.dataset.current)});
+  sceneObserver=scope.observer(IntersectionObserver, entries=>{
     if(!ready && entries[0].isIntersecting){
       ready=true;
       writeStep(+workflow.dataset.current);
@@ -383,7 +379,7 @@ export function initMotion() {
     frame(true);
     root.classList.remove("booting");
     document.dispatchEvent(new Event("prix-motion"));
-    requestAnimationFrame(()=>ScrollTrigger.refresh());
+    scope.frame(()=>ScrollTrigger.refresh());
   }
   gate.onclick=()=>{
     const offset=scrollY-distance;
@@ -408,8 +404,8 @@ export function initMotion() {
     playOpening();
   }
   replay.onclick=resetButton.onclick=resetIntro;
-  document.addEventListener("prix-reset",resetIntro);
-  $(".skip").addEventListener("click",e=>{
+  scope.listen(document,"prix-reset",resetIntro);
+  scope.listen($(".skip"),"click",e=>{
     e.preventDefault();
     e.stopImmediatePropagation();
     skipToPage();
@@ -421,36 +417,39 @@ export function initMotion() {
   function interruptIntro(){
     if(player){stopPlayback();playhead.frame=total;frame(true)}
   }
-  for(const e of ["wheel","touchmove"])window.addEventListener(e,interruptIntro,{passive:true});
-  document.addEventListener("keydown",e=>{
+  for(const e of ["wheel","touchmove"])scope.listen(window,e,interruptIntro,{passive:true});
+  scope.listen(document,"keydown",e=>{
     if(e.key==="Escape"&&!available){e.preventDefault();skipToPage();return}
     if(e.key==="Tab"&&!available&&skip.style.visibility==="hidden")skipToPage();
     if(["ArrowDown","ArrowUp","PageDown","PageUp","Home","End"," "].includes(e.key))interruptIntro();
   });
-  phone.addEventListener("change",()=>{
+  scope.listen(phone,"change",()=>{
     root.classList.toggle("phone-opening",phone.matches);
     layout();
   });
-  reduced.addEventListener("change",e=>{
+  scope.listen(reduced,"change",e=>{
     disabled=e.matches;
     pausedByUser=false;
     power(false);
     setup();
   });
-  new IntersectionObserver(entries=>{showing=entries[0].isIntersecting;electricity()}).observe(stage);
-  document.addEventListener("visibilitychange",electricity);
+  scope.observer(IntersectionObserver, entries=>{showing=entries[0].isIntersecting;electricity()}).observe(stage);
+  scope.listen(document,"visibilitychange",electricity);
   if(!disabled){
     gsap.fromTo(".sunset",{yPercent:42},{yPercent:0,ease:"none",scrollTrigger:{
       trigger:".horizon",start:"top bottom",end:"bottom bottom",scrub:true
     }});
   }
-  // Browser restoration, fragment navigation, and a bfcache return all use
-  // the same reset as the button. Ignore stale offsets only before user input.
-  let guard=true;
+  // Respect named sections on both first load and client-side returns.
+  const target = document.getElementById(location.hash.slice(1));
+  const sectionLink = target && target !== document.body;
+  let guard = !sectionLink;
   const release=()=>{guard=false};
+  // Client navigation usually mounts this controller after pageshow.
+  if (document.readyState === "complete") scope.delay(release, 2600);
   for(const event of ["wheel","touchstart","pointerdown","click"])
-    window.addEventListener(event,release,{capture:true,passive:true});
-  window.addEventListener("keydown",e=>{
+    scope.listen(window,event,release,{capture:true,passive:true});
+  scope.listen(window,"keydown",e=>{
     if(["Tab","Escape","Enter","ArrowDown","ArrowUp","PageDown","PageUp","Home","End"," "].includes(e.key))release();
   },true);
   function restore(){
@@ -458,22 +457,35 @@ export function initMotion() {
       seek(0);
     }
   }
-  window.addEventListener("scroll",restore,{passive:true});
-  window.addEventListener("pageshow",e=>{
-    if(e.persisted){guard=true;ScrollTrigger.refresh();resetIntro()}
+  scope.listen(window,"scroll",restore,{passive:true});
+  scope.listen(window,"pageshow",e=>{
+    if(e.persisted && !location.hash){guard=true;ScrollTrigger.refresh();resetIntro()}
     else restore();
     // The in-app browser restores offsets well after pageshow. A reload
     // stays at the opening until an actual navigation gesture arrives.
     const nav=performance.getEntriesByType("navigation")[0];
-    if(!e.persisted && nav?.type==="navigate")setTimeout(release,2600);
+    if(!e.persisted && nav?.type==="navigate")scope.delay(release,2600);
   });
   if (document.readyState === "complete") restore();
-  else window.addEventListener("load",restore,{once:true});
+  else scope.listen(window,"load",restore,{once:true});
   progressGuard();
+  scope.onDispose(() => {
+    stopPlayback();
+    packets?.kill();
+    clickTween?.kill();
+    storyInk?.kill();
+    root.classList.remove("scroll-opening", "auto-opening", "phone-opening", "allow-motion");
+    root.style.removeProperty("--opening-distance");
+    document.body.classList.remove("still", "beam-paused");
+  });
   setup();
-  resetIntro();
-  document.fonts.ready.then(()=>{layout();ScrollTrigger.refresh();restore()});
-  window.addEventListener("resize",layout);
+  if (sectionLink) {
+    target.scrollIntoView({ behavior: "instant" });
+  } else {
+    resetIntro();
+  }
+  document.fonts.ready.then(scope.guard(()=>{layout();ScrollTrigger.refresh();restore()}));
+  scope.listen(window,"resize",layout);
   if(!disabled){
     for(const s of all(".circled")){
       const draw=s.querySelectorAll(".spine,.pencil,.circled path");
@@ -481,6 +493,4 @@ export function initMotion() {
       gsap.fromTo(draw,{strokeDasharray:"1 1",strokeDashoffset:1},{strokeDashoffset:0,stagger:.06,duration:.85,scrollTrigger:{trigger:s,start:"top 87%",once:true}});
     }
   }
-})();
-
 }

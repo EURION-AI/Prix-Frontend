@@ -1,10 +1,4 @@
-/* Migrated verbatim from PRIX static frontend src/scripts/passages.js */
-export function initPassages() {
-  if (typeof window === 'undefined') return;
-  const key = '__prix_initPassages';
-  if (window[key]) return;
-  window[key] = true;
-(() => {
+export function initPassages(scope) {
   const $=s=>document.querySelector(s);
   const all=s=>Array.from(document.querySelectorAll(s));
   const moving=()=>!document.body.classList.contains("still");
@@ -16,12 +10,13 @@ export function initPassages() {
     const clone=set.cloneNode(true);
     clone.setAttribute("aria-hidden","true");
     rail.append(clone);
+    scope.onDispose(() => clone.remove());
   }
   const loop=rail.animate([
     {transform:"translate3d(0,0,0)"},
     {transform:"translate3d(-33.3333333333%,0,0)"}
   ],{duration:24500,iterations:Infinity,easing:"linear"});
-  new ResizeObserver(()=>{
+  scope.observer(ResizeObserver, ()=>{
     const width=set.getBoundingClientRect().width;
     if(width)loop.effect.updateTiming({duration:width*1000/50});
   }).observe(set);
@@ -43,6 +38,7 @@ export function initPassages() {
         svg.append(bank);
       }
       el.append(svg);
+      scope.onDispose(() => svg.remove());
       return;
     }
     svg.setAttribute("viewBox","0 0 1440 64");
@@ -53,6 +49,7 @@ export function initPassages() {
       :"M0 43H816C881 43 868 11 936 11H1220C1288 11 1275 43 1340 43H1440V65H0Z");
     svg.append(edge);
     el.append(svg);
+    scope.onDispose(() => svg.remove());
   });
 
   // A short burst runs up the beam on every local test. The steady glow
@@ -66,12 +63,17 @@ export function initPassages() {
     fleck.style.setProperty("--delay",(-i*.351)+"s");
     fleck.style.setProperty("--drift",(f-.5)*45+"px");
     sparkle.append(fleck);
+    scope.onDispose(() => fleck.remove());
   }
-  new IntersectionObserver(([entry])=>{
+  scope.observer(IntersectionObserver, ([entry])=>{
     lab.classList.toggle("in-view",entry.isIntersecting);
   },{rootMargin:"60px"}).observe(lab);
   let burst;
-  $(".studio").addEventListener("prix-test",()=>{
+  scope.onDispose(() => {
+    loop.cancel();
+    burst?.cancel();
+  });
+  scope.listen($(".studio"),"prix-test",()=>{
     if(document.body.classList.contains("beam-paused"))return;
     burst?.cancel();
     burst=shaft.animate([{opacity:.89},{opacity:1,offset:.2},{opacity:.98}],{duration:960,easing:"ease-out"});
@@ -109,7 +111,7 @@ export function initPassages() {
       else {underline.scrollTrigger.disable(false);underline.progress(1)}
     }
   }
-  document.addEventListener("prix-motion",sync);
+  scope.listen(document,"prix-motion",sync);
   sync();
 
   // Scroll-triggered folded paper airplane taking off above #contact with gentle calm loop.
@@ -118,6 +120,7 @@ export function initPassages() {
     const len=flightPath.getTotalLength();
     const state={t:0};
     let flightTween=null, loopTimer=null, inContact=false;
+    scope.onDispose(() => flightTween?.kill());
     const place=t=>{
       const k=Math.max(0,Math.min(1,t));
       const d=k*len;
@@ -131,7 +134,7 @@ export function initPassages() {
       plane.setAttribute("transform",`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${deg.toFixed(1)}) scale(${scale.toFixed(3)})`);
       plane.setAttribute("opacity",fade.toFixed(3));
     };
-    const clearLoop=()=>{if(loopTimer){clearTimeout(loopTimer);loopTimer=null}};
+    const clearLoop=()=>{if(loopTimer){scope.clearDelay(loopTimer);loopTimer=null}};
     const launch=()=>{
       clearLoop();
       if(document.body.classList.contains("beam-paused")){place(.62);return;}
@@ -144,13 +147,13 @@ export function initPassages() {
         onComplete:()=>{
           flightTween=null;
           if(inContact && !document.hidden){
-            loopTimer=setTimeout(()=>{if(inContact)launch()},2400);
+            loopTimer=scope.delay(()=>{if(inContact)launch()},2400);
           }
         }
       });
     };
     place(0);
-    new IntersectionObserver(([entry])=>{
+    scope.observer(IntersectionObserver, ([entry])=>{
       inContact=entry.isIntersecting;
       if(inContact)launch();
       else{
@@ -166,10 +169,8 @@ export function initPassages() {
     const book=$(".contact-book");
     if(book){
       for(const el of book.querySelectorAll("a,div:not(.mail-flight-wrap)")){
-        el.addEventListener("pointerenter",()=>{if(!flightTween)launch()});
+        scope.listen(el,"pointerenter",()=>{if(!flightTween)launch()});
       }
     }
   }
-})();
-
 }
