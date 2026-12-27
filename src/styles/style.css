@@ -136,8 +136,8 @@ h1 em,h2 em{font-family:Newsreader,Georgia,serif;font-weight:425;letter-spacing:
   .toggle span{width:21px;height:1.6px;background:var(--ink);transition:transform .2s}
   .toggle[aria-expanded=true] span:first-child{transform:translateY(3.8px) rotate(45deg)}
   .toggle[aria-expanded=true] span+span{transform:translateY(-3.8px) rotate(-45deg)}
-  nav{display:none;position:absolute;inset:100% 0 auto;background:var(--paper);padding:16px 6% 24px;box-shadow:0 28px 28px #0f10121a}
-  nav.open{display:grid;gap:0}nav a{padding-block:17px;border-top:1px solid var(--line);font-size:1rem}
+  .mast nav{display:none;inset:calc(100% + 9px) 0 auto;background:var(--paper);box-shadow:0 28px 28px #0f10121a}
+  .mast nav.open{display:grid;gap:0}.mast nav a{border-top:1px solid var(--line);font-size:1rem}
   .hero-inner{display:block;padding:42px 0 0;max-width:560px}
   .intro{width:100%}
   h1{font-size:clamp(2.6rem,14.35vw,4.56rem);line-height:1.04;margin:21px 0 15px;letter-spacing:-.052em}

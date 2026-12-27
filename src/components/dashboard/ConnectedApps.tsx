@@ -96,7 +96,7 @@ export function ConnectedApps({ repos }: { repos: RepoChoice[] }) {
       {workspaces.length === 0 ? (
         <p className="app-stat-meta">No connected workspaces yet.</p>
       ) : (
-        <div style={{ display: 'grid', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
           {workspaces.map((ws) => (
             <article key={ws.id} style={{ padding: 12, border: '1px solid #8883', borderRadius: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>

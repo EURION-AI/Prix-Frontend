@@ -7,6 +7,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { UsageMeter } from '@/components/dashboard/UsageMeter';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { FREE_MAX_REPOS, PLAN_META } from '@/lib/pricing';
+import styles from './profile.module.css';
 
 function SignOutIcon() {
   return (
@@ -90,18 +91,16 @@ export default function ProfilePage() {
         </div>
 
         <div className="app-grid app-grid-2">
-          <div className="app-card" style={{ display: 'flex', gap: 18, alignItems: 'center' }}>
+          <div className={`app-card ${styles.identity}`}>
             {user.avatarUrl && (
               <img
                 src={user.avatarUrl}
-                alt={user.username}
-                style={{ width: 68, height: 68, borderRadius: '50%', border: '1px solid var(--line)' }}
+                alt=""
+                className={styles.avatar}
               />
             )}
-            <div>
-              <h2 style={{ margin: 0, fontFamily: 'Bricolage, sans-serif', color: 'var(--ink)' }}>
-                @{user.username}
-              </h2>
+            <div className={styles.identityDetails}>
+              <h2>@{user.username}</h2>
               <p className="app-stat-meta" style={{ margin: '4px 0 8px' }}>{user.email || 'No public email'}</p>
               <span className="app-badge app-badge-volt">{meta.name}</span>
             </div>
@@ -109,7 +108,7 @@ export default function ProfilePage() {
 
           <div className="app-card">
             <div className="app-stat-label">Monthly Usage</div>
-            <UsageMeter user={user} />
+            <UsageMeter user={user} compact />
             <div className="app-stat-meta" style={{ marginTop: 10 }}>
               Repositories: {user.selectedRepos.length} / {user.plan === 'free' ? FREE_MAX_REPOS : 'Unlimited'}
             </div>

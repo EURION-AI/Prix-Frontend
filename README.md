@@ -1,5 +1,9 @@
 # PRIX Frontend
 
+![Animated PRIX launch preview with a wide desktop cut on the left and a vertical mobile cut on the right](docs/previews/launch.gif)
+
+*PRIX launch preview · Desktop 16:9 and mobile 9:16*
+
 The Next.js frontend for PRIX, an AI code reviewer for GitHub. It brings together the public site, repository onboarding, the developer workspace, billing, referrals, and feedback.
 
 [Live site](https://www.prixai.xyz/) · [Local setup](#local-setup) · [Architecture](#architecture) · [Contributing](#contributing)

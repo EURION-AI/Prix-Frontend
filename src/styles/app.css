@@ -64,7 +64,10 @@
 .app-subnav {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
+  max-width: 100%;
+  margin: 0;
   padding: 5px;
   border-radius: 999px;
   background: var(--wash);
@@ -116,6 +119,8 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 24px;
+  min-width: 0;
+  overflow-wrap: anywhere;
   transition: border-color 0.2s var(--ease), transform 0.2s var(--ease);
 }
 
@@ -163,6 +168,7 @@
 .app-badge {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   gap: 6px;
   padding: 4px 11px;
   border-radius: 999px;
@@ -233,6 +239,8 @@
 .app-select,
 .app-textarea {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   padding: 11px 14px;
   border-radius: 10px;
   border: 1px solid var(--line);
@@ -410,8 +418,46 @@
 .nav-auth-avatar {
   width: 18px;
   height: 18px;
+  flex: none;
   border-radius: 50%;
   object-fit: cover;
+}
+
+.app-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.app-table-scroll table {
+  width: 100%;
+  min-width: 28rem;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.app-table-scroll :is(th, td) {
+  padding: 7px 10px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+.app-table-scroll th { white-space: nowrap; }
+.app-table-scroll:focus-visible { outline-offset: 0; }
+
+@media (max-width: 760px) {
+  .mast .actions { min-width: 0; }
+  .mast .actions :is(#theme, .toggle) { flex-shrink: 0; }
+  .mast .nav-auth-chip { min-width: 0; }
+  .mast .nav-auth-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+@media (max-width: 560px) {
+  .app-head { gap: 14px; margin-bottom: 22px; }
+  .app-head .app-subnav { width: 100%; justify-content: space-between; }
+  .app-subnav a { display: flex; align-items: center; min-height: 44px; padding-inline: clamp(6px, 2vw, 12px); font-size: .78rem; }
+  .app-card { padding: 17px; }
+  .app-card .button { max-width: 100%; white-space: normal; }
+  .app-card :is(.app-input, .app-select, .app-textarea) { font-size: 16px; }
 }
 
 .app-copy-row {

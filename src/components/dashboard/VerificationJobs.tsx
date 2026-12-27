@@ -231,8 +231,8 @@ export function VerificationJobs() {
                           : 'Comparable coverage unavailable'}
                       </p>
                       {job.inputs && <p>Merge inputs {job.inputs.join(' + ')}</p>}
-                      <div style={{ overflowX: 'auto' }}>
-                        <table style={{ width: '100%', textAlign: 'left' }}>
+                      <div className="app-table-scroll" tabIndex={0} role="region" aria-label="Verification check comparison">
+                        <table>
                           <thead>
                             <tr>
                               <th>Check</th>
