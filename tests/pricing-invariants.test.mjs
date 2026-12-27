@@ -8,6 +8,8 @@ import {
   PLAN_META,
   PRICING,
   UPGRADE_PRICE,
+  fetchDetectedRegion,
+  formatPrice,
   getUserRegion,
   mapCountryToRegion,
 } from '../src/lib/pricing.ts';
@@ -74,6 +76,97 @@ describe('Pricing & 30% AI Budget-Cap Invariants (Runtime)', () => {
     assert.equal(getUserRegion('EU'), 'EU');
     assert.equal(getUserRegion('US'), 'US');
     assert.equal(getUserRegion('INVALID_ZZ'), 'US');
+    assert.equal(getUserRegion('__proto__'), 'US');
+    assert.equal(getUserRegion('toString'), 'US');
     assert.equal(getUserRegion(null), 'US');
+  });
+
+  it('getUserRegion detects regions from browser timezone and locale signals', () => {
+    const origWindow = globalThis.window;
+    const origNavigator = globalThis.navigator;
+    const origDTF = Intl.DateTimeFormat;
+    try {
+      globalThis.window = {};
+      const cases = [
+        ['Asia/Kolkata', 'en-US', 'IN'],
+        ['Asia/Calcutta', 'en-US', 'IN'],
+        ['Europe/London', 'en-US', 'GB'],
+        ['Asia/Tokyo', 'en-US', 'JP'],
+        ['Asia/Singapore', 'en-US', 'SG'],
+        ['Asia/Hong_Kong', 'en-US', 'HK'],
+        ['Asia/Jerusalem', 'en-US', 'IL'],
+        ['Australia/Sydney', 'en-US', 'AU'],
+        ['Pacific/Auckland', 'en-US', 'NZ'],
+        ['Europe/Zurich', 'en-US', 'CH'],
+        ['Europe/Stockholm', 'en-US', 'SE'],
+        ['Europe/Oslo', 'en-US', 'NO'],
+        ['Europe/Copenhagen', 'en-US', 'DK'],
+        ['Europe/Warsaw', 'en-US', 'PL'],
+        ['America/Sao_Paulo', 'en-US', 'BR'],
+        ['America/Mexico_City', 'en-US', 'MX'],
+        ['America/Toronto', 'en-US', 'CA'],
+        ['America/Vancouver', 'en-US', 'CA'],
+        ['America/New_York', 'de-DE', 'EU'],
+        ['Europe/Berlin', 'en-US', 'EU'],
+        ['America/New_York', 'en-US', 'US'],
+      ];
+      for (const [tz, lang, expected] of cases) {
+        Object.defineProperty(globalThis, 'navigator', {
+          configurable: true,
+          value: { language: lang, languages: [lang] },
+        });
+        Intl.DateTimeFormat = function () {
+          return { resolvedOptions: () => ({ timeZone: tz }) };
+        };
+        assert.equal(getUserRegion(), expected, `Expected ${expected} for ${tz} / ${lang}`);
+      }
+      // Error inside Intl falls back safely to US
+      Intl.DateTimeFormat = function () {
+        throw new Error('intl broken');
+      };
+      assert.equal(getUserRegion(), 'US');
+    } finally {
+      globalThis.window = origWindow;
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: origNavigator });
+      Intl.DateTimeFormat = origDTF;
+    }
+  });
+
+  it('fetchDetectedRegion deduplicates inflight calls, caches valid region, and falls back to US', async () => {
+    const origFetch = globalThis.fetch;
+    try {
+      // Failed fetch falls back to US
+      globalThis.fetch = async () => { throw new Error('offline'); };
+      assert.equal(await fetchDetectedRegion(true), 'US');
+
+      // Invalid/prototype region falls back to US
+      globalThis.fetch = async () => Response.json({ region: '__proto__' });
+      assert.equal(await fetchDetectedRegion(true), 'US');
+
+      // Concurrent valid fetches deduplicate into 1 network request and cache result
+      let calls = 0;
+      globalThis.fetch = async () => {
+        calls++;
+        await new Promise((r) => setTimeout(r, 10));
+        return Response.json({ region: 'JP' });
+      };
+      const [a, b] = await Promise.all([fetchDetectedRegion(true), fetchDetectedRegion(true)]);
+      assert.equal(a, 'JP');
+      assert.equal(b, 'JP');
+      assert.equal(calls, 1);
+      assert.equal(await fetchDetectedRegion(false), 'JP');
+      assert.equal(calls, 1);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it('formatPrice returns exact display string for every region and paid tier', () => {
+    for (const region of ALL_REGIONS) {
+      for (const tier of PAID_TIERS) {
+        assert.equal(formatPrice(region, tier), PRICING[region][tier].display);
+        assert.ok(formatPrice(region, tier).length > 0);
+      }
+    }
   });
 });

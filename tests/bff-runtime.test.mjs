@@ -23,6 +23,31 @@ function proxy(fetch) {
       params: Promise.resolve({ path: path.split('/') }),
     });
 }
+it('keeps config on the exact authenticated BFF route', async () => {
+  const handler = proxy(async (url, init) => {
+    assert.equal(String(url), 'https://service.example/api/github/config');
+    assert.equal(init.method, 'POST');
+    return Response.json({valid:false, warning:'Unknown review setting.'});
+  });
+  const result = await handler('github/config','POST',{origin:site});
+  assert.equal((await result.json()).valid,false);
+  assert.equal((await handler('github/config','POST',{origin:'https://other.example'})).status,403);
+  assert.equal((await handler('github/config/extra','POST',{origin:site})).status,404);
+});
+it('keeps worker credentials and internal endpoints outside the browser proxy',async()=>{
+  const handler=proxy(async()=>Response.json({jobs:[]}));
+  assert.equal((await handler('verification/worker','POST',{origin:site})).status,404);
+  assert.equal((await handler('verification/jobs','POST',{origin:'https://other.example'})).status,403);
+  assert.equal((await handler('verification/jobs','POST',{origin:site})).status,200);
+});
+it('allows exact Phase 3 intelligence and entitlements routes while blocking cross-origin and subpaths', async () => {
+  const handler = proxy(async () => Response.json({ ok: true }));
+  for (const route of ['entitlements', 'intelligence/index', 'intelligence/audits', 'intelligence/memory', 'intelligence/chat', 'intelligence/docs', 'connected/workspaces', 'connected/analyze', 'autonomous/runs', 'teams/orgs']) {
+    assert.equal((await handler(route, 'POST', { origin: site })).status, 200);
+    assert.equal((await handler(route, 'POST', { origin: 'https://evil.example' })).status, 403);
+    assert.equal((await handler(route + '/admin', 'POST', { origin: site })).status, 404);
+  }
+});
 it('removes old mount and toggle entry points', async () => {
   for (const path of ['github/mount', 'github/toggle-install'])
     assert.equal((await proxy(() => assert.fail())(path, 'POST')).status, 404);
@@ -71,3 +96,21 @@ for (const raw of ['<html>sensitive</html>', JSON.stringify({ error: 'sensitive'
     assert.doesNotMatch(await res.text(), /sensitive/);
   });
 }
+it('blocks encoded path traversal and handles upstream network exceptions cleanly', async () => {
+  const safeHandler = proxy(async () => assert.fail('must not forward'));
+  assert.equal((await safeHandler('..%2Fverification%2Fworker', 'POST', { origin: site })).status, 404);
+  assert.equal((await safeHandler('auth/../../admin', 'GET')).status, 404);
+
+  const failingHandler = proxy(async () => { throw new Error('ECONNREFUSED postgres://secret@db'); });
+  const res = await failingHandler('entitlements', 'GET');
+  assert.ok(res.status >= 500);
+  const text = await res.text();
+  assert.doesNotMatch(text, /postgres|secret|ECONNREFUSED/i);
+});
+it('supports GET on entitlements while blocking unallowlisted mutations and webhook spoofing', async () => {
+  const handler = proxy(async () => Response.json({ plan: 'free' }));
+  assert.equal((await handler('entitlements', 'GET')).status, 200);
+  assert.equal((await handler('teams/orgs/delete-all', 'POST', { origin: site })).status, 404);
+  assert.equal((await handler('autonomous/internal', 'POST', { origin: site })).status, 404);
+  assert.equal((await handler('connected/workspaces/secret', 'POST', { origin: site })).status, 404);
+});
