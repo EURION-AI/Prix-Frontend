@@ -33,7 +33,7 @@ export default function BillingSettingsPage() {
   const {refresh}=useAuth();
   const load=useCallback(async()=>{
     const current=await refresh(true);
-    if(!current) return router.replace('/login');
+    if(!current) return router.replace('/login?next=%2Fdashboard%2Fsettings%2Fbilling');
     setUser(current);
   },[refresh,router]);
 
@@ -99,7 +99,37 @@ export default function BillingSettingsPage() {
   if (!user) {
     return (
       <AppShell>
-        <div className="wrap"><p className="app-subtitle">{notice?.text||'Loading billing…'}</p></div>
+        <div className="wrap" aria-busy={!notice}>
+          {notice ? (
+            <div className="app-banner app-banner-warn">
+              <span>{notice.text}</span>
+            </div>
+          ) : (
+            <>
+              <div style={{ marginBottom: 28 }}>
+                <span className="app-skeleton" style={{ width: 90, height: 14, marginBottom: 10 }} />
+                <span className="app-skeleton" style={{ width: 240, height: 40 }} />
+              </div>
+              <div className="app-card" style={{ marginBottom: 24 }}>
+                <span className="app-skeleton" style={{ width: 140, height: 12, marginBottom: 12 }} />
+                <span className="app-skeleton" style={{ width: 180, height: 34, marginBottom: 10 }} />
+                <span className="app-skeleton" style={{ width: 260, height: 14 }} />
+              </div>
+              <div className="app-grid app-grid-2">
+                <div className="app-card">
+                  <span className="app-skeleton" style={{ width: 100, height: 18, marginBottom: 12 }} />
+                  <span className="app-skeleton" style={{ width: 120, height: 32, marginBottom: 12 }} />
+                  <span className="app-skeleton" style={{ width: 140, height: 34 }} />
+                </div>
+                <div className="app-card">
+                  <span className="app-skeleton" style={{ width: 100, height: 18, marginBottom: 12 }} />
+                  <span className="app-skeleton" style={{ width: 120, height: 32, marginBottom: 12 }} />
+                  <span className="app-skeleton" style={{ width: 140, height: 34 }} />
+                </div>
+              </div>
+            </>
+          )}
+        </div>
       </AppShell>
     );
   }

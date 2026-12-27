@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { PLAN_META, type PaidPlan } from '@/lib/pricing';
+import { isSafeRelativePath } from '@/lib/security';
 
 function GitHubIcon() {
   return (
@@ -30,18 +32,40 @@ function LoginInner() {
 
   const errorParam = params.get('error');
   const msgParam = params.get('message');
+  const rawNext = params.get('next');
+  const candidateNext = isSafeRelativePath(rawNext, '');
+  const safeNext =
+    candidateNext &&
+    !candidateNext.startsWith('/login') &&
+    !candidateNext.startsWith('/api/')
+      ? candidateNext
+      : '';
+
+  const checkoutPlanLabel = (() => {
+    if (!safeNext.startsWith('/checkout')) return null;
+    try {
+      const qs = safeNext.includes('?') ? safeNext.slice(safeNext.indexOf('?')) : '';
+      const sp = new URLSearchParams(qs);
+      const p = sp.get('plan') as PaidPlan | null;
+      if (p && p in PLAN_META) return PLAN_META[p].name;
+    } catch {}
+    return null;
+  })();
 
   useEffect(() => {
     if (!checking && authenticated) {
-      router.replace('/dashboard');
+      router.replace(safeNext || '/dashboard');
     }
-  }, [checking, authenticated, router]);
+  }, [checking, authenticated, router, safeNext]);
 
   const startGithubOAuth = async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/auth/github', { credentials: 'include' });
+      const endpoint = safeNext
+        ? `/api/auth/github?next=${encodeURIComponent(safeNext)}`
+        : '/api/auth/github';
+      const res = await fetch(endpoint, { credentials: 'include' });
       const data = await res.json();
       if (!res.ok || !data?.url) {
         setError(data?.error || 'Unable to start GitHub sign-in.');
@@ -101,9 +125,13 @@ function LoginInner() {
           </div>
         )}
 
-        {msgParam === 'auth_required_purchase' && (
+        {(msgParam === 'auth_required_purchase' || checkoutPlanLabel) && (
           <div className="app-banner" style={{ textAlign: 'left', marginBottom: 18 }}>
-            <span>Please sign in with GitHub before completing checkout.</span>
+            <span>
+              {checkoutPlanLabel
+                ? `Sign in with GitHub to continue checking out ${checkoutPlanLabel}. You'll come right back here.`
+                : 'Please sign in with GitHub before completing checkout.'}
+            </span>
           </div>
         )}
 
@@ -117,6 +145,14 @@ function LoginInner() {
           <GitHubIcon />
           <span>{checking ? 'Checking session…' : loading ? 'Redirecting to GitHub…' : 'Continue with GitHub'}</span>
         </button>
+
+        {checkoutPlanLabel && (
+          <p style={{ marginTop: 14, marginBottom: 0 }}>
+            <Link href="/pricing" style={{ fontSize: 13, color: 'var(--soft)' }}>
+              ← Back to pricing
+            </Link>
+          </p>
+        )}
 
         <p style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 20, lineHeight: 1.5 }}>
           By continuing, you agree to our{' '}

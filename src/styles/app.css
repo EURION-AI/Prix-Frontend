@@ -451,3 +451,129 @@
   color: #16180a;
   border-color: transparent;
 }
+
+/* Loading skeletons */
+@keyframes prix-skeleton-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.92; }
+}
+
+.app-skeleton {
+  display: block;
+  border-radius: 10px;
+  background: var(--wash);
+  border: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  animation: prix-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+/* Dashboard workspace tabs */
+.app-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 14px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  margin-bottom: 24px;
+}
+
+.app-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--soft);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.18s var(--ease), color 0.18s var(--ease);
+}
+
+.app-tab-btn:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.app-tab-btn[aria-selected="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* Starter command chips */
+.app-cmd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.18s var(--ease), background 0.18s var(--ease);
+}
+
+.app-cmd-chip:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper));
+}
+
+/* Onboarding checklist */
+.app-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+@media (max-width: 900px) {
+  .app-steps {
+    grid-template-columns: 1fr;
+  }
+}
+
+.app-step {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.app-step.done {
+  border-color: color-mix(in srgb, var(--green) 45%, var(--line));
+}
+
+.app-step-num {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.app-step.done .app-step-num {
+  color: var(--green);
+}
+
+.app-invite-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--green) 40%, var(--line));
+  background: color-mix(in srgb, var(--green) 8%, var(--paper));
+  font-size: 13px;
+}

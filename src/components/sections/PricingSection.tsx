@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { DotMatrixPrice } from '@/components/ui/DotMatrixPrice';
 import { PLAN_META, PRICING, fetchDetectedRegion, getUserRegion, type PaidPlan, type Region } from '@/lib/pricing';
+import { useAuth } from '@/components/providers/AuthProvider';
 
 interface DisplayTier {
   id: 'free' | PaidPlan;
@@ -98,6 +99,7 @@ function PriceCard({
 
 export function PricingSection({ standalone = false }: { standalone?: boolean }) {
   const [region, setRegion] = useState<Region>('US');
+  const { user, authenticated } = useAuth();
 
   useEffect(() => {
     let active = true;
@@ -112,17 +114,33 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
 
   const r = PRICING[region];
   const freeSymbol = r.starter.symbol;
+  const activePlan = authenticated && user ? user.plan : null;
+  const hasBlockingSub = Boolean(
+    authenticated &&
+      user?.subscriptionId &&
+      ['pending', 'active', 'paused', 'past_due'].includes(user.subscriptionStatus)
+  );
+
+  const ctaForPaid = (plan: PaidPlan, defaultLabel: string) => {
+    if (activePlan === plan) {
+      return { ctaLabel: 'Current plan · Manage', ctaHref: '/dashboard/settings/billing' };
+    }
+    if (hasBlockingSub) {
+      return { ctaLabel: 'Manage in Billing', ctaHref: '/dashboard/settings/billing' };
+    }
+    return { ctaLabel: defaultLabel, ctaHref: `/checkout?plan=${plan}&region=${region}` };
+  };
 
   const tiers: DisplayTier[] = [
     {
       id: 'free',
       name: PLAN_META.free.name,
       priceDisplay: `${freeSymbol}0`,
-      topPill: 'Standard queue',
+      topPill: activePlan === 'free' ? 'Current plan' : 'Standard queue',
       capPill: 'Public only',
       description: 'Try PRIX on open-source repos with zero card needed.',
-      ctaLabel: 'Start free',
-      ctaHref: '/login',
+      ctaLabel: activePlan === 'free' ? 'Open Dashboard' : activePlan ? 'Manage in Billing' : 'Start free',
+      ctaHref: activePlan === 'free' ? '/dashboard' : activePlan ? '/dashboard/settings/billing' : '/login',
       listHead: 'Includes:',
       features: [
         <>Up to 5 public repos</>,
@@ -136,11 +154,10 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
       id: 'starter',
       name: PLAN_META.starter.name,
       priceDisplay: r.starter.display,
-      topPill: 'Fast queue',
+      topPill: activePlan === 'starter' ? 'Current plan' : 'Fast queue',
       capPill: '1× Capacity',
       description: 'Skip the free wait line and ship public code daily.',
-      ctaLabel: 'Choose Starter',
-      ctaHref: `/checkout?plan=starter&region=${region}`,
+      ...ctaForPaid('starter', 'Choose Starter'),
       listHead: 'Everything in Free, and:',
       features: [
         <>Unlimited public repos</>,
@@ -153,11 +170,10 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
       id: 'pro',
       name: PLAN_META.pro.name,
       priceDisplay: r.pro.display,
-      topPill: 'Full agentic',
+      topPill: activePlan === 'pro' ? 'Current plan' : 'Full agentic',
       capPill: '2× Capacity',
       description: 'For developers & small teams shipping private repos.',
-      ctaLabel: 'Choose Pro',
-      ctaHref: `/checkout?plan=pro&region=${region}`,
+      ...ctaForPaid('pro', 'Choose Pro'),
       listHead: 'Everything in Starter, and:',
       features: [
         <><strong>Private repos unlocked</strong></>,
@@ -171,11 +187,10 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
       id: 'pro_plus',
       name: PLAN_META.pro_plus.name,
       priceDisplay: r.pro_plus.display,
-      topPill: 'Popular',
+      topPill: activePlan === 'pro_plus' ? 'Current plan' : 'Popular',
       capPill: '3× Capacity',
       description: 'Built for heavy shippers running daily autofixes.',
-      ctaLabel: 'Choose Pro+',
-      ctaHref: `/checkout?plan=pro_plus&region=${region}`,
+      ...ctaForPaid('pro_plus', 'Choose Pro+'),
       featured: true,
       listHead: 'Everything in Pro, and:',
       features: [
@@ -189,11 +204,10 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
       id: 'team',
       name: PLAN_META.team.name,
       priceDisplay: r.team.display,
-      topPill: 'Teams',
+      topPill: activePlan === 'team' ? 'Current plan' : 'Teams',
       capPill: '6× Capacity',
       description: 'High-headroom reviews for fast-moving product teams.',
-      ctaLabel: 'Choose Team',
-      ctaHref: `/checkout?plan=team&region=${region}`,
+      ...ctaForPaid('team', 'Choose Team'),
       listHead: 'Everything in Pro+, and:',
       features: [
         <>3,000 operations per month across personal repositories</>,

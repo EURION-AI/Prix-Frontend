@@ -38,6 +38,8 @@ function CheckoutInner() {
   const plan: PaidPlan =
     rawPlan === 'starter' || rawPlan === 'pro' || rawPlan === 'pro_plus' || rawPlan === 'team' ? rawPlan : 'pro';
   const isUpgrade = params.get('upgrade') === 'true' && plan === 'pro';
+  const returnPath = `/checkout?plan=${encodeURIComponent(plan)}${isUpgrade ? '&upgrade=true' : ''}`;
+  const loginRedirectUrl = `/login?message=auth_required_purchase&next=${encodeURIComponent(returnPath)}`;
   const [region, setRegion] = useState<Region>('US');
   const [method, setMethod] = useState<'razorpay' | 'paypal'>('razorpay');
   const [authChecked, setAuthChecked] = useState(false);
@@ -74,7 +76,7 @@ function CheckoutInner() {
     refresh(true)
       .then((profile) => {
         if (!active) return;
-        if (!profile) return router.replace('/login?message=auth_required_purchase');
+        if (!profile) return router.replace(loginRedirectUrl);
         setProvider(profile.subscriptionProvider);
         setAuthChecked(true);
       })
@@ -84,15 +86,42 @@ function CheckoutInner() {
     return () => {
       active = false;
     };
-  }, [refresh, router]);
+  }, [refresh, router, loginRedirectUrl]);
 
   useEffect(() => {
     if (isUpgrade && (provider === 'paypal' || provider === 'razorpay')) setMethod(provider);
   }, [isUpgrade, provider, located]);
   if (!authChecked || !located) {
     return (
-      <div className="wrap" style={{ maxWidth: 880 }}>
-        <p className="app-subtitle">{error || 'Checking your session…'}</p>
+      <div className="wrap" style={{ maxWidth: 880 }} aria-busy={!error}>
+        {error ? (
+          <div className="app-banner app-banner-warn">
+            <span>{error}</span>
+          </div>
+        ) : (
+          <>
+            <div style={{ marginBottom: 28 }}>
+              <span className="app-skeleton" style={{ width: 180, height: 14, marginBottom: 12 }} />
+              <span className="app-skeleton" style={{ width: 320, height: 40, marginBottom: 10 }} />
+              <span className="app-skeleton" style={{ width: 240, height: 16 }} />
+            </div>
+            <div className="app-grid app-grid-2">
+              <div className="app-card">
+                <span className="app-skeleton" style={{ width: 120, height: 12, marginBottom: 14 }} />
+                <span className="app-skeleton" style={{ width: 140, height: 38, marginBottom: 16 }} />
+                <span className="app-skeleton" style={{ width: '90%', height: 14, marginBottom: 10 }} />
+                <span className="app-skeleton" style={{ width: '75%', height: 14, marginBottom: 10 }} />
+                <span className="app-skeleton" style={{ width: '82%', height: 14 }} />
+              </div>
+              <div className="app-card">
+                <span className="app-skeleton" style={{ width: 140, height: 12, marginBottom: 16 }} />
+                <span className="app-skeleton" style={{ width: '100%', height: 44, marginBottom: 10 }} />
+                <span className="app-skeleton" style={{ width: '100%', height: 44, marginBottom: 20 }} />
+                <span className="app-skeleton" style={{ width: '100%', height: 46 }} />
+              </div>
+            </div>
+          </>
+        )}
       </div>
     );
   }
@@ -145,7 +174,7 @@ function CheckoutInner() {
         body: JSON.stringify({ plan, region, provider: method }),
       });
       if (res.status === 401) {
-        router.push('/login?message=auth_required_purchase');
+        router.push(loginRedirectUrl);
         return;
       }
       const data = await res.json();
@@ -214,7 +243,7 @@ function CheckoutInner() {
         body: JSON.stringify({ plan, region, provider: method }),
       });
       if (res.status === 401) {
-        router.push('/login?message=auth_required_purchase');
+        router.push(loginRedirectUrl);
         return;
       }
       const data = await res.json();

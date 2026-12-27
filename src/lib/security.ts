@@ -65,7 +65,13 @@ export function isAllowedProxyPath(segments: string[]): boolean {
 export function isSafeRelativePath(candidate: string | null | undefined, fallback = '/dashboard'): string {
   if (!candidate || typeof candidate !== 'string') return fallback;
   const trimmed = candidate.trim();
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
+  if (
+    !trimmed.startsWith('/') ||
+    trimmed.startsWith('//') ||
+    trimmed.includes('\\') ||
+    trimmed.length > 512 ||
+    /[\x00-\x1f\x7f]/.test(trimmed)
+  ) {
     return fallback;
   }
   return trimmed;
