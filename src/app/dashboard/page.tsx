@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
 import { UsageMeter } from '@/components/dashboard/UsageMeter';
@@ -15,6 +15,7 @@ import { TeamOrganizations } from '@/components/dashboard/TeamOrganizations';
 import { CommandChip } from '@/components/dashboard/CommandChip';
 import { useAuth, type AuthUser } from '@/components/providers/AuthProvider';
 import { FREE_MAX_REPOS, PLAN_META } from '@/lib/pricing';
+import styles from './dashboard.module.css';
 
 type DashboardTab = 'repos' | 'verify' | 'intel' | 'connected' | 'autonomous' | 'team';
 const DASHBOARD_TABS: Array<{ key: DashboardTab; label: string }> = [
@@ -39,6 +40,28 @@ interface RepoItem {
   appInstalled?: boolean;
 }
 
+function DashboardDialog({ titleId, onClose, children }: { titleId: string; onClose: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      className={styles.dialog}
+      aria-labelledby={titleId}
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      onClick={event => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div className={styles.dialogContent}>{children}</div>
+    </dialog>
+  );
+}
+
 function DashboardInner() {
   const router = useRouter();
   const params = useSearchParams();
@@ -60,26 +83,29 @@ function DashboardInner() {
   const [dismissedSetupModal, setDismissedSetupModal] = useState(false);
   const [checkingSetup, setCheckingSetup] = useState(false);
   const inviteParam = params.get('invite') || '';
-  const [activeTab, setActiveTab] = useState<DashboardTab>(() =>
-    inviteParam ? 'team' : parseDashboardTab(params.get('tab')),
-  );
-
-  useEffect(() => {
-    const rawTab = params.get('tab');
-    if (inviteParam) {
-      setActiveTab('team');
-    } else if (rawTab) {
-      setActiveTab(parseDashboardTab(rawTab));
-    }
-  }, [params, inviteParam]);
+  const activeTab = parseDashboardTab(params.get('tab') ?? (inviteParam ? 'team' : null));
 
   const selectTab = (next: DashboardTab) => {
-    setActiveTab(next);
-    const sp = new URLSearchParams(params.toString());
-    if (next === 'repos') sp.delete('tab');
-    else sp.set('tab', next);
-    const qs = sp.toString();
-    router.replace(qs ? `/dashboard?${qs}` : '/dashboard', { scroll: false });
+    const url = new URL(window.location.href);
+    if (next === 'repos' && !url.searchParams.has('invite')) url.searchParams.delete('tab');
+    else url.searchParams.set('tab', next);
+    window.history.replaceState(null, '', url);
+  };
+
+  const navigateTabs = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const count = DASHBOARD_TABS.length;
+    let next: number;
+    switch (event.key) {
+      case 'ArrowLeft': next = (index + count - 1) % count; break;
+      case 'ArrowRight': next = (index + 1) % count; break;
+      case 'Home': next = 0; break;
+      case 'End': next = count - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    const tab = DASHBOARD_TABS[next].key;
+    event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`#dashboard-tab-${tab}`)?.focus();
+    selectTab(tab);
   };
 
   const requestEpoch=useRef(0);
@@ -327,33 +353,41 @@ function DashboardInner() {
   const repoLimitLabel = user.plan === 'free' ? `${Math.min(user.selectedRepos.length,FREE_MAX_REPOS)} / ${FREE_MAX_REPOS}` : `${user.selectedRepos.length} / ∞`;
   const hasInstall = Boolean(user.githubInstallationId && user.installationStatus === 'connected');
   const activeInstalledRepos = repos.filter((r) => user.selectedRepos.includes(r.full_name) && r.appInstalled !== false);
-  const showOnboarding = !hasInstall || user.selectedRepos.length === 0 || params.get('pending_install') === 'true';
+  const hasRepos = activeInstalledRepos.length > 0;
+  const hasReviewed = user.prsReviewed > 0;
+  const setupStep = !hasInstall ? 1 : !hasRepos ? 2 : !hasReviewed ? 3 : 4;
+  const showOnboarding = setupStep <= 3 || params.get('pending_install') === 'true';
   const showSetupModal = !hasInstall && !dismissedSetupModal && !installModalRepo;
+  const unavailableRepos = user.selectedRepos.filter(name => !repos.some(repo => repo.full_name === name));
+  const hasFilters = Boolean(search.trim() || filterSelected);
 
   return (
-    <div className="wrap">
-      <div className="app-head">
+    <div className={`wrap ${styles.workspace}`}>
+      <header className={styles.header}>
         <div>
-          <span className="app-eyebrow">Workspace · @{user.username}</span>
-          <h1 className="app-title">
-            Your <em>Dashboard</em>
-          </h1>
-          <p className="app-subtitle">
-            Manage connected repositories, GitHub App status, and your monthly usage.
+          <p className={styles.account}>
+            <svg className="icon brand" aria-hidden="true"><use href="#github" /></svg>
+            @{user.username}
           </p>
+          <h1 className={styles.title}>
+            Your <em>dashboard</em>
+          </h1>
         </div>
 
-        <nav className="app-subnav" aria-label="Dashboard sections">
-          <Link href="/dashboard" aria-current="page">Repositories</Link>
-          <Link href="/dashboard/profile">Profile</Link>
-          <Link href="/dashboard/settings/billing">Billing</Link>
-          <Link href="/affiliate">Affiliate</Link>
-        </nav>
-      </div>
+        <div className={styles.accountActions}>
+          <nav className={`app-subnav ${styles.accountNav}`} aria-label="Dashboard sections">
+            <Link href="/dashboard" aria-current="page">Workspace</Link>
+            <Link href="/dashboard/profile">Profile</Link>
+            <Link href="/dashboard/settings/billing">Billing</Link>
+            <Link href="/affiliate">Affiliate</Link>
+          </nav>
+          <button type="button" className={styles.textAction} onClick={logout}>Sign out</button>
+        </div>
+      </header>
 
-      {message && (
+      {message && !showSetupModal && (
         <div className={`app-banner ${message.kind === 'warn' ? 'app-banner-warn' : 'app-banner-ok'}`}>
-          <span>{message.text}</span>
+          <span role={message.kind === 'warn' ? 'alert' : 'status'}>{message.text}</span>
           <button type="button" className="button outline small" onClick={() => setMessage(null)}>
             Dismiss
           </button>
@@ -361,391 +395,286 @@ function DashboardInner() {
       )}
 
       {showOnboarding && (
-        <section className="app-card app-card-accent" style={{ marginBottom: 24 }} aria-label="Getting started">
-          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+        <section className={styles.setup} aria-labelledby="dashboard-setup-title">
+          <div className={styles.sectionHead}>
             <div>
-              <div className="app-stat-label">Quick Setup</div>
-              <h2 style={{ margin: '4px 0 0', fontSize: 18, color: 'var(--ink)' }}>
-                Get your first PR reviewed in 3 steps
-              </h2>
+              <p className={styles.setupLabel}>Quick Setup</p>
+              <h2 id="dashboard-setup-title">Get your first PR reviewed</h2>
             </div>
             {!hasInstall && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <a className="button primary small" href={installUrl} target="_blank" rel="noopener noreferrer">
+              <div className={styles.setupActions}>
+                <a className={styles.primary} href={installUrl} target="_blank" rel="noopener noreferrer">
+                  <svg className="icon brand" aria-hidden="true"><use href="#github" /></svg>
                   Install GitHub App
                 </a>
-                <button type="button" className="button outline small" onClick={checkInstallation}>
-                  Refresh status
+                <button type="button" className={styles.secondary} disabled={checkingSetup} onClick={checkInstallation}>
+                  {checkingSetup ? 'Checking…' : 'Check connection'}
                 </button>
               </div>
             )}
           </div>
-          <div className="app-steps">
-            <div className={`app-step${hasInstall ? ' done' : ''}`}>
-              <span className="app-step-num">{hasInstall ? 'Step 1 · Done' : 'Step 1'}</span>
-              <strong>Connect GitHub App</strong>
-              <span className="app-stat-meta">
-                {hasInstall
-                  ? 'App connected to your GitHub account.'
-                  : 'Install PRIX on your account so it can read PRs and post comments.'}
-              </span>
-            </div>
-            <div className={`app-step${user.selectedRepos.length > 0 ? ' done' : ''}`}>
-              <span className="app-step-num">{user.selectedRepos.length > 0 ? 'Step 2 · Done' : 'Step 2'}</span>
-              <strong>Enable a repository</strong>
-              <span className="app-stat-meta">
-                {user.selectedRepos.length > 0
-                  ? `${user.selectedRepos.length} repo${user.selectedRepos.length === 1 ? '' : 's'} enabled.`
-                  : 'Click Enable PRIX on any repo below to start automatic reviews.'}
-              </span>
-              {user.selectedRepos.length === 0 && activeTab !== 'repos' && (
-                <button type="button" className="button outline small" onClick={() => selectTab('repos')}>
-                  Go to Repositories
-                </button>
-              )}
-            </div>
-            <div className="app-step">
-              <span className="app-step-num">Step 3</span>
-              <strong>Open a PR or run a command</strong>
-              <span className="app-stat-meta">PRIX reviews new PRs automatically, or comment:</span>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                <CommandChip command="!prix review" />
-                <CommandChip command="!prix help" />
+          <ol className={styles.steps}>
+            <li aria-current={setupStep === 1 ? 'step' : undefined}>
+              <span className={styles.stepNumber} aria-hidden="true">{hasInstall ? '✓' : '1'}</span>
+              <div>
+                <strong>Connect GitHub App</strong>
+                <p>{hasInstall ? 'Connected to your GitHub account.' : 'Give PRIX access to review your pull requests.'}</p>
               </div>
-            </div>
-          </div>
+            </li>
+            <li aria-current={setupStep === 2 ? 'step' : undefined}>
+              <span className={styles.stepNumber} aria-hidden="true">{hasRepos ? '✓' : '2'}</span>
+              <div>
+                <strong>Enable a repository</strong>
+                <p>
+                  {hasRepos
+                    ? `${activeInstalledRepos.length} ${activeInstalledRepos.length === 1 ? 'repository' : 'repositories'} enabled.`
+                    : 'Choose a repository and select Enable PRIX.'}
+                </p>
+                {!hasRepos && activeTab !== 'repos' && (
+                  <button type="button" className={styles.textAction} onClick={() => selectTab('repos')}>
+                    View repositories
+                  </button>
+                )}
+              </div>
+            </li>
+            <li aria-current={setupStep === 3 ? 'step' : undefined}>
+              <span className={styles.stepNumber} aria-hidden="true">{hasReviewed ? '✓' : '3'}</span>
+              <div>
+                <strong>Open a pull request</strong>
+                <p>{hasReviewed ? 'PRIX has reviewed a pull request.' : 'PRIX reviews new PRs automatically. Comment to request a review on demand.'}</p>
+                <div className={styles.commands}>
+                  <CommandChip command="!prix review" />
+                  <CommandChip command="!prix help" />
+                </div>
+              </div>
+            </li>
+          </ol>
         </section>
       )}
 
-      <div className="app-grid app-grid-3" style={{ marginBottom: 24 }}>
-        <div className="app-card app-card-accent">
-          <div className="app-stat-label">Current Plan</div>
-          <div className="app-stat-value" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span>{meta.name}</span>
-          </div>
-          <div className="app-stat-meta" style={{ marginBottom: 6 }}>
-            {user.planExpiresAt
-              ? `${user.subscriptionId && user.subscriptionStatus==='active'&&!user.cancelAtPeriodEnd ? 'Renews' : 'Expires'} ${new Date(user.planExpiresAt).toLocaleDateString()}`
-              : 'Monthly cycle'}
+      <section className={styles.overview} aria-label="Plan and workspace usage">
+        <div className={styles.usage}>
+          <div className={styles.planHead}>
+            <h2>{meta.name} plan</h2>
+            <p>
+              {user.planExpiresAt
+                ? `${user.subscriptionId && user.subscriptionStatus === 'active' && !user.cancelAtPeriodEnd ? 'Renews' : 'Expires'} ${new Date(user.planExpiresAt).toLocaleDateString()}`
+                : 'Monthly cycle'}
+            </p>
           </div>
           <UsageMeter user={user} compact />
         </div>
 
-        <div className="app-card">
-          <div className="app-stat-label">Active Repositories</div>
-          <div className="app-stat-value">{repoLimitLabel}</div>
-          <div className="app-stat-meta">
-            {user.plan === 'free' ? (
-              <Link href="/pricing" style={{ color: 'var(--ink)' }}>Upgrade for unlimited repos →</Link>
-            ) : (
-              'Unlimited repo monitoring enabled'
-            )}
+        <dl className={styles.metrics}>
+          <div>
+            <dt>Active repositories</dt>
+            <dd>{repoLimitLabel}</dd>
+            {user.plan === 'free' && <dd><Link className={styles.textAction} href="/pricing">Compare plans <span aria-hidden="true">↗</span></Link></dd>}
           </div>
-        </div>
-
-        <div className="app-card">
-          <div className="app-stat-label">PRs Reviewed</div>
-          <div className="app-stat-value">{user.prsReviewed}</div>
-          <div className="app-stat-meta">
-            <button
-              type="button"
-              onClick={logout}
-              style={{ background: 'none', border: 0, padding: 0, color: 'var(--soft)', cursor: 'pointer', textDecoration: 'underline' }}
-            >
-              Sign out
-            </button>
+          <div>
+            <dt>PRs reviewed</dt>
+            <dd>{user.prsReviewed}</dd>
           </div>
-        </div>
-      </div>
+        </dl>
+      </section>
 
-      <div className="app-tabs" role="tablist" aria-label="Workspace tools">
-        {DASHBOARD_TABS.map((t) => (
+      <div className={styles.tabs} role="tablist" aria-label="Workspace tools">
+        {DASHBOARD_TABS.map((t, index) => (
           <button
             key={t.key}
+            id={`dashboard-tab-${t.key}`}
             type="button"
             role="tab"
             aria-selected={activeTab === t.key}
-            className="app-tab-btn"
+            aria-controls="dashboard-tab-panel"
+            tabIndex={activeTab === t.key ? 0 : -1}
             onClick={() => selectTab(t.key)}
+            onKeyDown={event => navigateTabs(event, index)}
           >
             {t.label}
           </button>
         ))}
       </div>
 
-      {activeTab === 'verify' && <VerificationJobs key={user.githubId} />}
-      {activeTab === 'intel' &&
-        (activeInstalledRepos.length > 0 ? (
-          <RepoIntelligence key={'intel-' + user.githubId} repos={activeInstalledRepos} />
-        ) : (
-          <section className="app-card" style={{ marginBottom: 24 }}>
-            <h2 style={{ margin: '0 0 6px', fontSize: 20 }}>Repository Intelligence</h2>
-            <p className="app-stat-meta" style={{ margin: '0 0 12px' }}>
-              Enable at least one repository with the GitHub App installed to run audits, memory rules, chat, and auto docs.
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-              <button type="button" className="button primary small" onClick={() => selectTab('repos')}>
-                Enable a repository
-              </button>
-              <CommandChip command="!prix audit" />
-              <CommandChip command="!prix ask How does auth work?" />
-            </div>
-          </section>
-        ))}
-      {activeTab === 'connected' && <ConnectedApps key={'conn-' + user.githubId} repos={activeInstalledRepos} />}
-      {activeTab === 'autonomous' &&
-        (activeInstalledRepos.length > 0 ? (
-          <AutonomousRuns key={'auto-' + user.githubId} repos={activeInstalledRepos} />
-        ) : (
-          <section className="app-card" style={{ marginBottom: 24 }}>
-            <h2 style={{ margin: '0 0 6px', fontSize: 20 }}>Autonomous Runs</h2>
-            <p className="app-stat-meta" style={{ margin: '0 0 12px' }}>
-              Enable a repository first to plan and approve bounded <code>!prix heal</code> and <code>!prix implement</code> runs.
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-              <button type="button" className="button primary small" onClick={() => selectTab('repos')}>
-                Enable a repository
-              </button>
-              <CommandChip command="!prix completeness" />
-            </div>
-          </section>
-        ))}
-      {activeTab === 'team' && (
-        <TeamOrganizations key={'teams-' + user.githubId} initialInviteToken={inviteParam} />
-      )}
-      {activeTab === 'repos' && (
-        <>
-          <EntitlementsCard key={'ent-' + user.githubId} />
-          <div className="app-card">
-        <div className="app-toolbar">
-          <input
-            className="app-input"
-            style={{ flex: '1 1 240px', maxWidth: 420 }}
-            type="search"
-            placeholder="Search repositories…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <select
-            className="app-select"
-            style={{ width: 'auto' }}
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as 'date' | 'name-asc' | 'name-desc')}
-          >
-            <option value="date">Recently updated</option>
-            <option value="name-asc">Name A → Z</option>
-            <option value="name-desc">Name Z → A</option>
-          </select>
-          <button
-            type="button"
-            className={`button small ${filterSelected ? 'primary' : 'outline'}`}
-            onClick={() => setFilterSelected((v) => !v)}
-          >
-            {filterSelected ? 'Showing selected' : 'Selected only'}
-          </button>
-        </div>
-
-        {user.selectedRepos.filter(name=>!repos.some(r=>r.full_name===name)).map(name=>
-          <div key={name} className="app-repo-row"><span>{name} · Saved, unavailable</span>
-            <button className="button outline small" disabled={Boolean(busyRepo)}
-              onClick={()=>toggleRepo({id:0,name,full_name:name,private:false,updated_at:'',appInstalled:false})}>Remove selection</button>
-          </div>)}
-        {filteredRepos.length === 0 ? (
-          <p className="app-subtitle">No repositories match your filter yet.</p>
-        ) : (
-          <div className="app-repo-list">
-            {filteredRepos.map((repo) => {
-              const selected = user.selectedRepos.includes(repo.full_name);
-              const inactive=user.plan==='free' && user.selectedRepos.indexOf(repo.full_name)>=FREE_MAX_REPOS;
-              const missingApp = repo.appInstalled === false;
-              return (
-                <div key={repo.id} className={`app-repo-row${selected ? ' selected' : ''}`}>
-                  <div>
-                    <div className="app-repo-name">{repo.full_name}</div>
-                    {selected && !inactive && !missingApp && <PrixConfigEditor key={user.githubId+'-'+repo.id} repo={repo.full_name} repositoryId={repo.id} />}
-                    <div className="app-repo-meta">
-                      <span className={`app-badge ${repo.private ? '' : 'app-badge-green'}`}>
-                        {repo.private ? 'Private' : 'Public'}
-                      </span>
-                      {inactive&&<span>Saved, inactive on Free</span>}
-                      {missingApp && (
-                        <span
-                          className="app-badge"
-                          style={{
-                            background: 'rgba(180, 35, 24, 0.1)',
-                            color: '#b42318',
-                            border: '1px solid rgba(180, 35, 24, 0.25)',
-                          }}
-                        >
-                          App not installed
-                        </span>
-                      )}
-                      {repo.updated_at && (
-                        <span>Updated {new Date(repo.updated_at).toLocaleDateString()}</span>
-                      )}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className={`button small ${selected ? 'outline' : missingApp ? 'outline' : 'dark'}`}
-                    disabled={Boolean(busyRepo)}
-                    onClick={() => toggleRepo(repo)}
-                    style={
-                      missingApp && !selected
-                        ? { borderColor: 'rgba(180, 35, 24, 0.35)', color: '#b42318' }
-                        : undefined
-                    }
-                  >
-                    {busyRepo === repo.full_name
-                      ? 'Saving…'
-                      : selected
-                      ? 'Disable'
-                      : missingApp
-                      ? 'Install App'
-                      : 'Enable PRIX'}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
+      <div id="dashboard-tab-panel" role="tabpanel" aria-labelledby={`dashboard-tab-${activeTab}`} tabIndex={0}>
+        {activeTab === 'verify' && <VerificationJobs key={user.githubId} />}
+        {activeTab === 'intel' &&
+          (activeInstalledRepos.length > 0 ? (
+            <RepoIntelligence key={'intel-' + user.githubId} repos={activeInstalledRepos} />
+          ) : (
+            <section className="app-card" style={{ marginBottom: 24 }}>
+              <h2 style={{ margin: '0 0 6px', fontSize: 20 }}>Repository Intelligence</h2>
+              <p className="app-stat-meta" style={{ margin: '0 0 12px' }}>
+                Enable at least one repository with the GitHub App installed to run audits, memory rules, chat, and auto docs.
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                <button type="button" className="button primary small" onClick={() => selectTab('repos')}>
+                  Enable a repository
+                </button>
+                <CommandChip command="!prix audit" />
+                <CommandChip command="!prix ask How does auth work?" />
+              </div>
+            </section>
+          ))}
+        {activeTab === 'connected' && <ConnectedApps key={'conn-' + user.githubId} repos={activeInstalledRepos} />}
+        {activeTab === 'autonomous' &&
+          (activeInstalledRepos.length > 0 ? (
+            <AutonomousRuns key={'auto-' + user.githubId} repos={activeInstalledRepos} />
+          ) : (
+            <section className="app-card" style={{ marginBottom: 24 }}>
+              <h2 style={{ margin: '0 0 6px', fontSize: 20 }}>Autonomous Runs</h2>
+              <p className="app-stat-meta" style={{ margin: '0 0 12px' }}>
+                Enable a repository first to plan and approve bounded <code>!prix heal</code> and <code>!prix implement</code> runs.
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                <button type="button" className="button primary small" onClick={() => selectTab('repos')}>
+                  Enable a repository
+                </button>
+                <CommandChip command="!prix completeness" />
+              </div>
+            </section>
+          ))}
+        {activeTab === 'team' && (
+          <TeamOrganizations key={'teams-' + user.githubId} initialInviteToken={inviteParam} />
         )}
-          </div>
-        </>
-      )}
+        {activeTab === 'repos' && (
+          <>
+            <section className={styles.repositories} aria-labelledby="dashboard-repositories-title">
+              <div className={styles.listHeader}>
+                <h2 id="dashboard-repositories-title">Repositories</h2>
+                {repos.length > 0 && (
+                  <span role="status">{hasFilters ? `${filteredRepos.length} of ${repos.length}` : repos.length}</span>
+                )}
+              </div>
+              <div className={styles.toolbar}>
+                <div className={styles.search}>
+                  <svg className="icon" aria-hidden="true"><use href="#find" /></svg>
+                  <input
+                    className="app-input"
+                    type="search"
+                    aria-label="Search repositories"
+                    placeholder="Search repositories…"
+                    value={search}
+                    onChange={event => setSearch(event.target.value)}
+                  />
+                </div>
+                <select
+                  className="app-select"
+                  aria-label="Sort repositories"
+                  value={sortBy}
+                  onChange={event => setSortBy(event.target.value as typeof sortBy)}
+                >
+                  <option value="date">Recently updated</option>
+                  <option value="name-asc">Name A–Z</option>
+                  <option value="name-desc">Name Z–A</option>
+                </select>
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  aria-pressed={filterSelected}
+                  onClick={() => setFilterSelected(value => !value)}
+                >
+                  Selected only
+                </button>
+              </div>
+
+              {(unavailableRepos.length > 0 || filteredRepos.length > 0) && (
+                <ul className={styles.repoList} aria-label="GitHub repositories">
+                  {unavailableRepos.map(name => (
+                    <li key={name} className={styles.repo}>
+                      <svg className="icon" aria-hidden="true"><use href="#folder" /></svg>
+                      <div className={styles.repoInfo}>
+                        <p className={styles.repoName}>{name}</p>
+                        <p className={styles.repoMeta}>Saved · Unavailable</p>
+                      </div>
+                      <button className={styles.secondary} type="button" disabled={Boolean(busyRepo)}
+                        onClick={() => toggleRepo({ id: 0, name, full_name: name, private: false, updated_at: '', appInstalled: false })}>
+                        {busyRepo === name ? 'Saving…' : 'Remove selection'}
+                      </button>
+                    </li>
+                  ))}
+                  {filteredRepos.map(repo => {
+                    const selected = user.selectedRepos.includes(repo.full_name);
+                    const inactive = user.plan === 'free' && user.selectedRepos.indexOf(repo.full_name) >= FREE_MAX_REPOS;
+                    const missingApp = repo.appInstalled === false;
+                    return (
+                      <li key={repo.id} className={styles.repo}>
+                        <svg className="icon" aria-hidden="true"><use href="#folder" /></svg>
+                        <div className={styles.repoInfo}>
+                          <p className={styles.repoName}>{repo.full_name}</p>
+                          <p className={styles.repoMeta}>
+                            <span>{repo.private ? 'Private' : 'Public'}</span>
+                            {inactive && <span>Saved, inactive on Free</span>}
+                            {missingApp && <span className={styles.repoWarning}>App not installed</span>}
+                            {selected && !inactive && !missingApp && <span className={styles.repoEnabled}>Enabled</span>}
+                            {repo.updated_at && <span>Updated {new Date(repo.updated_at).toLocaleDateString()}</span>}
+                          </p>
+                          {selected && !inactive && !missingApp && <PrixConfigEditor key={`${user.githubId}-${repo.id}`} repo={repo.full_name} repositoryId={repo.id} />}
+                        </div>
+                        <button
+                          type="button"
+                          className={selected || missingApp ? styles.secondary : styles.primary}
+                          disabled={Boolean(busyRepo)}
+                          onClick={() => toggleRepo(repo)}
+                        >
+                          {busyRepo === repo.full_name ? 'Saving…' : selected ? 'Disable' : missingApp ? 'Install App' : 'Enable PRIX'}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {filteredRepos.length === 0 && (
+                <div className={styles.empty}>
+                  <svg className="icon" aria-hidden="true"><use href="#folder" /></svg>
+                  <h3>{hasFilters ? 'No matching repositories' : hasInstall ? 'No repositories available' : 'Waiting for GitHub access'}</h3>
+                  <p>{hasFilters ? 'Try a different search or clear your filters.' : hasInstall ? 'Give the app access to a repository in GitHub to see it here.' : 'Install the GitHub App and grant access to the repositories you want to review.'}</p>
+                  {hasFilters ? (
+                    <button className={styles.textAction} type="button" onClick={() => { setSearch(''); setFilterSelected(false); }}>
+                      Clear filters
+                    </button>
+                  ) : hasInstall ? (
+                    <a className={styles.textAction} href={installUrl} target="_blank" rel="noopener noreferrer">Manage GitHub access <span aria-hidden="true">↗</span></a>
+                  ) : null}
+                </div>
+              )}
+            </section>
+            <EntitlementsCard key={'ent-' + user.githubId} />
+          </>
+        )}
+      </div>
 
       {showSetupModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="setup-app-modal-title"
-          onClick={() => setDismissedSetupModal(true)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 1000,
-            background: 'rgba(18, 12, 24, 0.55)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
-          }}
-        >
-          <div
-            className="app-card app-card-accent"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: 480, width: '100%', boxShadow: '0 24px 64px rgba(0, 0, 0, 0.28)' }}
-          >
-            <div className="app-stat-label" style={{ marginBottom: 6 }}>
-              Step 1 of 2 · Connect GitHub App
-            </div>
-            <h2
-              id="setup-app-modal-title"
-              style={{ margin: '0 0 8px', fontFamily: 'Bricolage, sans-serif', color: 'var(--ink)', fontSize: '1.35rem' }}
-            >
-              Install &amp; mount <em>PRIX</em> on GitHub
-            </h2>
-            <p className="app-subtitle" style={{ margin: '0 0 16px', fontSize: 14 }}>
-              Install the PRIX GitHub App on your account and choose which repositories it can access.
-              When you return to this tab, PRIX connects automatically.
-            </p>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                className="button outline small"
-                onClick={() => setDismissedSetupModal(true)}
-              >
-                Skip for now
-              </button>
-              <button
-                type="button"
-                className="button outline small"
-                disabled={checkingSetup}
-                onClick={checkInstallation}
-              >
-                {checkingSetup ? 'Checking…' : "I've installed it — Mount now"}
-              </button>
-              <a
-                className="button primary small"
-                href={installUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Install GitHub App
-              </a>
-            </div>
+        <DashboardDialog titleId="setup-app-modal-title" onClose={() => setDismissedSetupModal(true)}>
+          <svg className={`icon brand ${styles.dialogIcon}`} aria-hidden="true"><use href="#github" /></svg>
+          <h2 id="setup-app-modal-title">Connect GitHub</h2>
+          <p>Install the PRIX GitHub App and choose which repositories it can access. PRIX checks for the connection when you return.</p>
+          {message?.kind === 'warn' && <p className={styles.dialogError} role="alert">{message.text}</p>}
+          <div className={styles.dialogActions}>
+            <a className={styles.primary} href={installUrl} target="_blank" rel="noopener noreferrer">Install GitHub App</a>
+            <button type="button" className={styles.secondary} disabled={checkingSetup} onClick={checkInstallation}>
+              {checkingSetup ? 'Checking…' : 'Check connection'}
+            </button>
+            <button type="button" className={styles.textAction} onClick={() => setDismissedSetupModal(true)}>Skip for now</button>
           </div>
-        </div>
+        </DashboardDialog>
       )}
 
       {installModalRepo && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="install-modal-title"
-          onClick={() => setInstallModalRepo(null)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 1000,
-            background: 'rgba(18, 12, 24, 0.55)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
-          }}
-        >
-          <div
-            className="app-card"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: 460, width: '100%', boxShadow: '0 24px 64px rgba(0, 0, 0, 0.28)' }}
-          >
-            <div className="app-stat-label" style={{ color: '#b42318', marginBottom: 6 }}>
-              GitHub App access required
-            </div>
-            <h2
-              id="install-modal-title"
-              style={{ margin: '0 0 8px', fontFamily: 'Bricolage, sans-serif', color: 'var(--ink)', fontSize: '1.3rem' }}
-            >
-              Grant PRIX access to <em>{installModalRepo.name}</em>
-            </h2>
-            <p className="app-subtitle" style={{ margin: '0 0 16px', fontSize: 14 }}>
-              The PRIX GitHub App isn&apos;t installed on <strong>{installModalRepo.full_name}</strong> yet.
-              Add this repository in your GitHub App settings so PRIX can review its pull requests.
-            </p>
-
-            {modalError && (
-              <div className="app-banner app-banner-warn" style={{ marginBottom: 14, fontSize: 13 }}>
-                <span>{modalError}</span>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                className="button outline small"
-                onClick={() => setInstallModalRepo(null)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="button outline small"
-                disabled={recheckingModal}
-                onClick={recheckRepoAccess}
-              >
-                {recheckingModal ? 'Checking…' : 'Recheck access'}
-              </button>
-              <a
-                className="button primary small"
-                href={installUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Grant access on GitHub
-              </a>
-            </div>
+        <DashboardDialog titleId="install-modal-title" onClose={() => setInstallModalRepo(null)}>
+          <svg className={`icon ${styles.dialogIcon}`} aria-hidden="true"><use href="#folder" /></svg>
+          <h2 id="install-modal-title">Grant repository access</h2>
+          <p>Add <strong>{installModalRepo.full_name}</strong> to the PRIX GitHub App installation so PRIX can review its pull requests.</p>
+          {modalError && <p className={styles.dialogError} role="alert">{modalError}</p>}
+          <div className={styles.dialogActions}>
+            <a className={styles.primary} href={installUrl} target="_blank" rel="noopener noreferrer">Grant access on GitHub</a>
+            <button type="button" className={styles.secondary} disabled={recheckingModal} onClick={recheckRepoAccess}>
+              {recheckingModal ? 'Checking…' : 'Recheck access'}
+            </button>
+            <button type="button" className={styles.textAction} onClick={() => setInstallModalRepo(null)}>Cancel</button>
           </div>
-        </div>
+        </DashboardDialog>
       )}
     </div>
   );

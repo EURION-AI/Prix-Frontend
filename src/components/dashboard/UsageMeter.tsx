@@ -31,20 +31,23 @@ export function UsageMeter({ user, compact = false }: { user: AuthUser; compact?
       : 'linear-gradient(90deg, #b8dc14, #d9f747)';
 
   const badgeStyle = isExhausted
-    ? { background: 'rgba(225, 29, 72, 0.12)', color: '#be123c' }
+    ? { background: 'rgba(225, 29, 72, 0.12)', color: compact ? 'var(--red)' : '#be123c' }
     : isLite
-      ? { background: 'rgba(217, 119, 6, 0.12)', color: '#b45309' }
-      : { background: 'rgba(48, 22, 49, 0.9)', color: '#d9f747' };
+      ? { background: 'rgba(217, 119, 6, 0.12)', color: compact ? 'var(--ink)' : '#b45309' }
+      : compact
+        ? { background: 'var(--wash)', color: 'var(--soft)' }
+        : { background: 'rgba(48, 22, 49, 0.9)', color: '#d9f747' };
 
   return (
-    <div style={{ marginTop: compact ? 8 : 10 }}>
+    <div style={compact ? { display: 'grid', gap: 8 } : { marginTop: 10 }}>
       <div
         style={{
           display: 'flex',
           alignItems: 'baseline',
           justifyContent: 'space-between',
-          gap: 10,
-          marginBottom: 8,
+          flexWrap: compact ? 'wrap' : undefined,
+          gap: compact ? '6px 10px' : 10,
+          marginBottom: compact ? 0 : 8,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
@@ -81,7 +84,7 @@ export function UsageMeter({ user, compact = false }: { user: AuthUser; compact?
       </div>
 
       {
-        <small>
+        <small style={compact ? { order: 1, color: 'var(--soft)', fontSize: '.77rem', lineHeight: 1.5 } : undefined}>
           {user.prsReviewed} reviews, {user.fixes} fixes, merges or test requests, {user.plans} plans this period
           {user.plan === 'free' && <> · {user.dailyReviews}/5 reviews today · 3 shared fix requests and 3 plans per month</>}
           {user.plan === 'starter' && <> · 50 plans per month</>}
@@ -96,26 +99,26 @@ export function UsageMeter({ user, compact = false }: { user: AuthUser; compact?
         aria-label={`Monthly usage ${pct}%`}
         style={{
           position: 'relative',
-          height: 10,
+          height: compact ? 7 : 10,
           width: '100%',
           borderRadius: 999,
-          background: 'rgba(48, 22, 49, 0.12)',
+          background: compact ? 'var(--wash)' : 'rgba(48, 22, 49, 0.12)',
           overflow: 'hidden',
-          border: '1px solid rgba(48, 22, 49, 0.1)',
+          border: compact ? '1px solid var(--line)' : '1px solid rgba(48, 22, 49, 0.1)',
         }}
       >
         <div
           style={{
             height: '100%',
-            width: `${Math.max(pct, pct > 0 ? 4 : 0)}%`,
+            width: `${compact ? pct : Math.max(pct, pct > 0 ? 4 : 0)}%`,
             borderRadius: 999,
             background: barFill,
             transition: 'width 600ms cubic-bezier(0.22, 1, 0.36, 1)',
-            boxShadow: pct > 0 && !isExhausted && !isLite ? '0 0 12px rgba(217, 247, 71, 0.65)' : 'none',
+            boxShadow: !compact && pct > 0 && !isExhausted && !isLite ? '0 0 12px rgba(217, 247, 71, 0.65)' : 'none',
           }}
         />
         {/* Subtle 25 / 50 / 75% tick dividers */}
-        {[25, 50, 75].map((mark) => (
+        {!compact && [25, 50, 75].map((mark) => (
           <span
             key={mark}
             aria-hidden="true"
