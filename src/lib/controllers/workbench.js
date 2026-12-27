@@ -16,7 +16,7 @@ export function initWorkbench() {
   const laneColors=["#5eaef0","#c49be8","#d9f747","#f08c4b"];
   const commits=[
     {
-      id:"merge-282",sha:"c8e20b4",branch:"main",author:"rachit",time:"1m ago",
+      id:"merge-282",sha:"c8e20b4",branch:"main",author:"PRIX team",time:"1m ago",
       msg:"Merge PR #282: fix/checkout-tax into main",tag:"merge",tagClass:"merge",
       lane:0,parents:["main-1","hotfix-1"],isMerge:true,
       file:"src/checkout.js",hunk:"@@ -21,6 +21,8 @@ merge fix/checkout-tax",
@@ -73,7 +73,7 @@ export function initWorkbench() {
       }
     },
     {
-      id:"feat-3",sha:"e41a8d9",branch:"feature/cart",author:"rachit",time:"9m ago",
+      id:"feat-3",sha:"e41a8d9",branch:"feature/cart",author:"PRIX team",time:"9m ago",
       msg:"feat(cart): add default quantity fallback",tag:"Flagged",tagClass:"warn",
       lane:1,parents:["feat-mcp"],
       file:"src/cart.js",hunk:"@@ -1,8 +1,8 @@ export function lineTotal(price, qty)",
@@ -94,7 +94,7 @@ export function initWorkbench() {
       }
     },
     {
-      id:"hotfix-1",sha:"f12a7c8",branch:"fix/checkout-tax",author:"rachit",time:"14m ago",
+      id:"hotfix-1",sha:"f12a7c8",branch:"fix/checkout-tax",author:"PRIX team",time:"14m ago",
       msg:"fix(tax): round subtotal before currency format",tag:"hotfix",tagClass:"hotfix",
       lane:3,parents:["main-1"],
       file:"src/checkout.js",hunk:"@@ -21,4 +21,5 @@ round subtotal cents",
@@ -111,7 +111,7 @@ export function initWorkbench() {
       }
     },
     {
-      id:"feat-mcp",sha:"b45d9e2",branch:"feature/cart",author:"rachit",time:"18m ago",
+      id:"feat-mcp",sha:"b45d9e2",branch:"feature/cart",author:"PRIX team",time:"18m ago",
       msg:"feat(mcp): register symbol-trace & rules URIs",tag:"MCP",tagClass:"mcp",
       lane:1,parents:["feat-2"],
       file:".prix/mcp-context.json",hunk:"@@ -1,6 +1,11 @@ mcp context providers",
@@ -130,7 +130,7 @@ export function initWorkbench() {
       }
     },
     {
-      id:"feat-2",sha:"a90c3e5",branch:"feature/cart",author:"rachit",time:"21m ago",
+      id:"feat-2",sha:"a90c3e5",branch:"feature/cart",author:"PRIX team",time:"21m ago",
       msg:"refactor(checkout): call lineTotal for subtotal",tag:"Downstream",tagClass:"ok",
       lane:1,parents:["feat-1"],
       file:"src/checkout.js",hunk:"@@ -15,7 +15,8 @@ export function computeCharge(item)",
@@ -150,14 +150,14 @@ export function initWorkbench() {
       }
     },
     {
-      id:"main-1",sha:"61e4b3a",branch:"main",author:"rachit",time:"29m ago",
+      id:"main-1",sha:"61e4b3a",branch:"main",author:"PRIX team",time:"29m ago",
       msg:"chore(ci): pin PRIX action to commit SHA",tag:"main",tagClass:"main",
       lane:0,parents:["base-0"],
       file:".github/workflows/prix.yml",hunk:"@@ -16,3 +16,3 @@ pin action SHA",
       rows:[
         {type:"ctx",oldLn:16,newLn:16,code:"      - uses: actions/checkout@v6"},
-        {type:"del",oldLn:17,newLn:"",code:"      - uses: Rachit-Tiwari-7/PRIX@main"},
-        {type:"add",oldLn:"",newLn:17,code:"      - uses: Rachit-Tiwari-7/PRIX@22c4daf251ed1c87567ce67278546f25bd894056"}
+        {type:"del",oldLn:17,newLn:"",code:"      - uses: EURION-AI/PRIX@main"},
+        {type:"add",oldLn:"",newLn:17,code:"      - uses: EURION-AI/PRIX@22c4daf251ed1c87567ce67278546f25bd894056"}
       ],
       comment:{
         line:".github/workflows/prix.yml:17",
@@ -166,7 +166,7 @@ export function initWorkbench() {
       }
     },
     {
-      id:"feat-1",sha:"52b71c0",branch:"feature/cart",author:"rachit",time:"34m ago",
+      id:"feat-1",sha:"52b71c0",branch:"feature/cart",author:"PRIX team",time:"34m ago",
       msg:"feat(receipt): format line subtotal for order summary",tag:"Receipt",tagClass:"ok",
       lane:1,parents:["base-0"],
       file:"src/receipt.js",hunk:"@@ -6,6 +6,7 @@ export function formatReceipt(charge)",
@@ -185,7 +185,7 @@ export function initWorkbench() {
       }
     },
     {
-      id:"base-0",sha:"22c4daf",branch:"main",author:"rachit",time:"2h ago",
+      id:"base-0",sha:"22c4daf",branch:"main",author:"PRIX team",time:"2h ago",
       msg:"ci: add PRIX review workflow and clean-arch rules",tag:"base",tagClass:"main",
       lane:0,parents:[],isBase:true,
       file:".prix/clean-architecture.md",hunk:"@@ -0,0 +1,6 @@",

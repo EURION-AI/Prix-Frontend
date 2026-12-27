@@ -6,6 +6,14 @@ import { DotMatrixPrice } from '@/components/ui/DotMatrixPrice';
 import { PLAN_META, PRICING, fetchDetectedRegion, getUserRegion, type PaidPlan, type Region } from '@/lib/pricing';
 import { useAuth } from '@/components/providers/AuthProvider';
 
+const planGroups = {
+  Free: ['free'],
+  Pro: ['starter', 'pro', 'pro_plus'],
+  Team: ['team'],
+} satisfies Record<string, DisplayTier['id'][]>;
+
+type PlanGroup = keyof typeof planGroups;
+
 interface DisplayTier {
   id: 'free' | PaidPlan;
   name: string;
@@ -97,24 +105,18 @@ function PriceCard({
   );
 }
 
-type PlanGroup = 'free' | 'pro' | 'team';
-
-const PLAN_GROUPS: { id: PlanGroup; label: string }[] = [
-  { id: 'free', label: 'Free' },
-  { id: 'pro', label: 'Pro' },
-  { id: 'team', label: 'Team' },
-];
-
 export function PricingSection({ standalone = false }: { standalone?: boolean }) {
-  const [planGroup, setPlanGroup] = useState<PlanGroup>('pro');
-  const [region, setRegion] = useState<Region>('US');
+  const [detectedRegion, setDetectedRegion] = useState<Region>('US');
+  const [selectedRegion, setSelectedRegion] = useState<Region>();
+  const region = selectedRegion ?? detectedRegion;
+  const [group, setGroup] = useState<PlanGroup>('Pro');
   const { user, authenticated } = useAuth();
 
   useEffect(() => {
     let active = true;
-    setRegion(getUserRegion());
+    setDetectedRegion(getUserRegion());
     fetchDetectedRegion().then((detected) => {
-      if (active) setRegion(detected);
+      if (active) setDetectedRegion(detected);
     });
     return () => {
       active = false;
@@ -226,9 +228,8 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
     },
   ];
 
-  const freeTier = tiers[0];
-  const proTiers = [tiers[1], tiers[2], tiers[3]];    // Starter, Pro, Pro+ (featured)
-  const teamTier = tiers[4];
+  const planIds: readonly DisplayTier['id'][] = planGroups[group];
+  const visibleTiers = tiers.filter((tier) => planIds.includes(tier.id));
 
   return (
     <section
@@ -238,25 +239,21 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
     >
       {!standalone && <div className="passage pricing-cut" aria-hidden="true" />}
       <div className="wrap pricing-inner">
-        <div className="pricing-head">
-          <h2 id="pricing-heading" className="pricing-title">
-            Find the <span className="pricing-plan-mark">plan</span> that works for you.
-          </h2>
-        </div>
+        <h2 id="pricing-heading" className="pricing-title">
+          Find the <span className="pricing-plan-mark">plan</span> that works for you.
+        </h2>
 
-        <div className="pricing-controls-row">
-          <div className="pricing-group-tabs" role="tablist" aria-label="Plan category">
-            {PLAN_GROUPS.map((group) => (
+        <div className="pricing-controls">
+          <div className="pricing-groups" role="group" aria-label="Plan category">
+            {(Object.keys(planGroups) as PlanGroup[]).map((option) => (
               <button
-                key={group.id}
-                id={`pricing-tab-${group.id}`}
+                key={option}
                 type="button"
-                role="tab"
-                aria-selected={planGroup === group.id}
-                aria-controls={`pricing-panel-${group.id}`}
-                onClick={() => setPlanGroup(group.id)}
+                aria-pressed={group === option}
+                aria-controls="pricing-plans"
+                onClick={() => setGroup(option)}
               >
-                {group.label}
+                {option}
               </button>
             ))}
           </div>
@@ -267,7 +264,7 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
                 key={reg}
                 type="button"
                 aria-pressed={region === reg}
-                onClick={() => setRegion(reg)}
+                onClick={() => setSelectedRegion(reg)}
               >
                 {reg}
               </button>
@@ -275,40 +272,11 @@ export function PricingSection({ standalone = false }: { standalone?: boolean })
           </div>
         </div>
 
-        {planGroup === 'pro' && (
-          <div
-            id="pricing-panel-pro"
-            role="tabpanel"
-            aria-labelledby="pricing-tab-pro"
-            className="pricing-grid-pro"
-          >
-            {proTiers.map((tier) => (
-              <PriceCard key={tier.id} tier={tier} />
-            ))}
-          </div>
-        )}
-
-        {planGroup === 'free' && (
-          <div
-            id="pricing-panel-free"
-            role="tabpanel"
-            aria-labelledby="pricing-tab-free"
-            className="pricing-grid-single"
-          >
-            <PriceCard tier={freeTier} wide />
-          </div>
-        )}
-
-        {planGroup === 'team' && (
-          <div
-            id="pricing-panel-team"
-            role="tabpanel"
-            aria-labelledby="pricing-tab-team"
-            className="pricing-grid-single"
-          >
-            <PriceCard tier={teamTier} wide />
-          </div>
-        )}
+        <div id="pricing-plans" className="pricing-grid" aria-live="polite">
+          {visibleTiers.map((tier) => (
+            <PriceCard key={tier.id} tier={tier} wide={visibleTiers.length === 1} />
+          ))}
+        </div>
 
         <p className="pricing-footnote">
           <span>

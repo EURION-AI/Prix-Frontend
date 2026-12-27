@@ -866,6 +866,7 @@
   .tm-strip {
     display: block;
     min-height: 0;
+    touch-action: pan-y pinch-zoom;
   }
 
   .tm-card {
@@ -877,6 +878,19 @@
 
   .tm-card.is-active {
     display: flex;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .tm-card.is-active {
+      animation: tm-enter 320ms ease-out;
+    }
+
+    @keyframes tm-enter {
+      from {
+        opacity: 0;
+        transform: translateX(10px);
+      }
+    }
   }
 
   .tm-card.is-active .tm-media {

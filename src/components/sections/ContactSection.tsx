@@ -1,5 +1,7 @@
 'use client';
 
+import { SITE } from '@/lib/site';
+
 import { NewsletterForm } from './NewsletterForm';
 
 /**
@@ -16,7 +18,7 @@ export function ContactSection() {
             <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
               <use href="#chat" />
             </svg>
-            Contact the maintainer
+            Contact the PRIX team
           </div>
           <h2 id="contact-heading">
             What did <em>we miss?</em>
@@ -25,7 +27,7 @@ export function ContactSection() {
           <div className="invite-actions">
             <a
               className="button primary"
-              href="https://github.com/Rachit-Tiwari-7/PRIX/issues/new"
+              href={`${SITE.repoUrl}/issues/new`}
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -88,11 +90,11 @@ export function ContactSection() {
               <path className="flight-breeze b2" d="M446 154 Q470 149 496 154" />
             </svg>
           </div>
-          <a href="https://github.com/Rachit-Tiwari-7" target="_blank" rel="noopener noreferrer">
+          <a href={SITE.authorUrl} target="_blank" rel="noopener noreferrer">
             <svg className="icon brand" aria-hidden="true">
               <use href="#github" />
             </svg>
-            @Rachit-Tiwari-7
+            {SITE.author}
           </a>
           <div>
             <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">

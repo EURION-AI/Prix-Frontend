@@ -27,7 +27,7 @@ const JSON_LD = {
         width: 512,
         height: 512,
       },
-      sameAs: [SITE.repoUrl, SITE.landingRepoUrl, SITE.authorUrl],
+      sameAs: [SITE.repoUrl, SITE.authorUrl],
     },
     {
       '@type': 'SoftwareApplication',
@@ -37,10 +37,9 @@ const JSON_LD = {
       operatingSystem: 'GitHub Actions (Linux, Ubuntu)',
       description: SITE.description,
       url: SITE.url,
-      downloadUrl: SITE.repoUrl,
       image: SITE.ogImage,
       author: {
-        '@type': 'Person',
+        '@type': 'Organization',
         name: SITE.author,
         url: SITE.authorUrl,
       },

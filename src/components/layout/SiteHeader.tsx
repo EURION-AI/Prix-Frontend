@@ -1,5 +1,7 @@
 'use client';
 
+import { SITE } from '@/lib/site';
+
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -122,7 +124,7 @@ export function SiteHeader({ subpage = false }: { subpage?: boolean } = {}) {
             })}
             <a
               className="phone-docs"
-              href="https://github.com/Rachit-Tiwari-7/PRIX"
+              href={SITE.repoUrl}
               target="_blank"
               rel="noopener noreferrer"
             >

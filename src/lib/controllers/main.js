@@ -387,7 +387,7 @@ export function initMain() {
         key.textContent=parts[2];
         const value=document.createElement(parts[3].includes("secrets.")?"i":"span");
         value.textContent=parts[3];
-        if(parts[3].includes("Rachit-Tiwari-7/PRIX@")){
+        if(parts[3].includes("EURION-AI/PRIX@")){
           const [action,sha]=parts[3].split("@");
           const revision=document.createElement("span");
           revision.className="revision";

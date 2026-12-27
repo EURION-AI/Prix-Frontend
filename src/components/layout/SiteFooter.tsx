@@ -1,5 +1,7 @@
 'use client';
 
+import { SITE } from '@/lib/site';
+
 /**
  * Animated waterfront sunset footer.
  * Sky clouds, walkers, animals, birds, and water shimmer animate via controllers/horizon.js.
@@ -35,32 +37,26 @@ export function SiteFooter({ subpage = false }: { subpage?: boolean } = {}) {
         <div>
           <b>Resources</b>
           <a
-            href="https://github.com/Rachit-Tiwari-7/PRIX#readme"
+            href={`${SITE.repoUrl}#readme`}
             target="_blank"
             rel="noopener noreferrer"
           >
             Documentation
           </a>
-          <a
-            href="https://github.com/Rachit-Tiwari-7/PRIX/blob/main/action.yml"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Action inputs
-          </a>
+          <a href={`${p}#workflow-code`}>Workflow YAML</a>
           <a href={`${p}#faq`}>FAQ</a>
         </div>
         <div>
           <b>Project</b>
           <a
-            href="https://github.com/Rachit-Tiwari-7/PRIX"
+            href={SITE.repoUrl}
             target="_blank"
             rel="noopener noreferrer"
           >
             GitHub
           </a>
           <a
-            href="https://github.com/Rachit-Tiwari-7/PRIX/issues"
+            href={`${SITE.repoUrl}/issues`}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -72,13 +68,13 @@ export function SiteFooter({ subpage = false }: { subpage?: boolean } = {}) {
       <div className="wrap colophon">
         <span>© 2026 PRIX</span>
         <span>
-          Built by{' '}
+          Built by the{' '}
           <a
-            href="https://github.com/Rachit-Tiwari-7"
+            href={SITE.authorUrl}
             target="_blank"
             rel="noopener noreferrer"
           >
-            Rachit Tiwari ↗
+            {SITE.author} ↗
           </a>
         </span>
       </div>

@@ -80,6 +80,12 @@ const ITEMS: TestimonialItem[] = [
 export function TestimonialsSection() {
   const [activeIdx, setActiveIdx] = useState(0);
   const [drawn, setDrawn] = useState(false);
+  const [inView, setInView] = useState(false);
+  const [mobile, setMobile] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [touching, setTouching] = useState(false);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
   const total = ITEMS.length;
 
@@ -102,6 +108,42 @@ export function TestimonialsSection() {
     io.observe(el);
     return () => io.disconnect();
   }, []);
+
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const phone = window.matchMedia('(max-width: 760px)');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updatePreferences = () => {
+      setMobile(phone.matches);
+      setPaused(reducedMotion.matches);
+    };
+    updatePreferences();
+    phone.addEventListener('change', updatePreferences);
+    reducedMotion.addEventListener('change', updatePreferences);
+
+    let visible = false;
+    const updateVisibility = () => setInView(visible && !document.hidden);
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.intersectionRatio >= 0.5;
+      updateVisibility();
+    }, { threshold: 0.5 });
+    observer.observe(strip);
+    document.addEventListener('visibilitychange', updateVisibility);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', updateVisibility);
+      phone.removeEventListener('change', updatePreferences);
+      reducedMotion.removeEventListener('change', updatePreferences);
+    };
+  }, []);
+
+  const rotating = mobile && inView && !paused && !touching;
+  useEffect(() => {
+    if (!rotating) return;
+    const timer = window.setTimeout(() => setActiveIdx((activeIdx + 1) % total), 6000);
+    return () => window.clearTimeout(timer);
+  }, [activeIdx, rotating, total]);
 
   const prev = () => setActiveIdx((i) => (i - 1 + total) % total);
   const next = () => setActiveIdx((i) => (i + 1) % total);
@@ -234,9 +276,21 @@ export function TestimonialsSection() {
           </div>
 
           <div className="tm-controls" role="group" aria-label="Testimonial navigation">
-            <span className="tm-counter" aria-live="polite">
+            <span className="tm-counter" aria-live={rotating ? 'off' : 'polite'}>
               {String(activeIdx + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
             </span>
+            {mobile && (
+              <button
+                type="button"
+                className="tm-arrow"
+                onClick={() => setPaused(!paused)}
+                aria-label={paused ? 'Play notes' : 'Pause notes'}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={paused ? 'M8 5l10 7-10 7Z' : 'M8 5v14M16 5v14'} />
+                </svg>
+              </button>
+            )}
             <button type="button" className="tm-arrow" onClick={prev} aria-label="Previous note">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M19 12H5m6-6-6 6 6 6" />
@@ -250,7 +304,34 @@ export function TestimonialsSection() {
           </div>
         </div>
 
-        <div className="tm-strip" role="region" aria-label="Developer review notes">
+        <div
+          ref={stripRef}
+          className="tm-strip"
+          role="region"
+          aria-label="Developer review notes"
+          onTouchStart={(event) => {
+            if (!mobile || event.touches.length !== 1) return;
+            const { clientX, clientY } = event.touches[0];
+            touchStart.current = { x: clientX, y: clientY };
+            setTouching(true);
+          }}
+          onTouchEnd={(event) => {
+            const start = touchStart.current;
+            touchStart.current = null;
+            setTouching(false);
+            if (!start || event.touches.length) return;
+            const dx = event.changedTouches[0].clientX - start.x;
+            const dy = event.changedTouches[0].clientY - start.y;
+            if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+              if (dx < 0) next();
+              else prev();
+            }
+          }}
+          onTouchCancel={() => {
+            touchStart.current = null;
+            setTouching(false);
+          }}
+        >
           {ITEMS.map((item, i) => {
             const active = i === activeIdx;
             return (
