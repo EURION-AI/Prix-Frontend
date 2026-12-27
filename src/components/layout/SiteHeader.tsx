@@ -28,7 +28,7 @@ export function SiteHeader({ subpage = false }: { subpage?: boolean } = {}) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [compact, setCompact] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
 
   const moveRunner = useCallback((el: HTMLElement | null) => {
     const runner = runnerRef.current;
@@ -152,6 +152,8 @@ export function SiteHeader({ subpage = false }: { subpage?: boolean } = {}) {
                 )}
                 <span>@{user.username}</span>
               </Link>
+            ) : loading ? (
+              <span className="nav-auth-chip nav-auth-skeleton" aria-hidden="true" />
             ) : (
               <Link
                 className="button dark small"
