@@ -209,6 +209,9 @@ export default function AffiliatePage() {
             </button>
           </div>
         </div>
+        <p className="app-stat-meta" style={{ margin: '-12px 0 24px' }}>
+          One-time reward: redeem <strong>1 free month</strong> of Starter at 2 paid referrals, or wait for 3 paid referrals to redeem <strong>1 free month</strong> of Pro.
+        </p>
 
         <div className="app-card">
           <div className="app-stat-label" style={{ marginBottom: 12 }}>Referrals</div>

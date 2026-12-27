@@ -134,15 +134,26 @@ async function handleProxy(
         json?.code === 'app_not_installed' &&
         typeof json.installUrl === 'string' &&
         json.installUrl.startsWith('https://github.com/');
+      const SAFE_AFFILIATE_CONFLICTS = new Set([
+        'Claim after your managed subscription ends. Your reward is saved.',
+        'Reward has already been claimed on this account.',
+      ]);
+      const safeAffiliateError =
+        path.join('/') === 'affiliate/claim' &&
+        upstream.status === 409 &&
+        typeof json?.error === 'string' &&
+        SAFE_AFFILIATE_CONFLICTS.has(json.error)
+          ? json.error
+          : null;
       resHeaders.set('content-type', 'application/json');
       return new NextResponse(
         JSON.stringify({
           error:
-            upstream.status === 401
+            safeAffiliateError ?? (upstream.status === 401
               ? 'Please sign in again.'
               : upstream.status === 409
                 ? 'Request conflicts with current state. Refresh and retry.'
-                : 'Request failed. Please retry.',
+                : 'Request failed. Please retry.'),
           requestId: id,
           ...(install ? { code: json.code, installUrl: json.installUrl } : {}),
         }),

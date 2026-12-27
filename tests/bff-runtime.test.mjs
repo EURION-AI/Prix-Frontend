@@ -148,3 +148,21 @@ it('tightens isSafeRelativePath against control chars, protocol-relative URLs, a
   assert.equal(security.isSafeRelativePath('/checkout\r\nHeader: x', '/dashboard'), '/dashboard');
   assert.equal(security.isSafeRelativePath('/' + 'x'.repeat(600), '/dashboard'), '/dashboard');
 });
+it('preserves allowlisted 409 messages on affiliate/claim while scrubbing unknown errors', async () => {
+  const friendly = 'Claim after your managed subscription ends. Your reward is saved.';
+  const allowedRes = await proxy(async () => Response.json({ error: friendly }, { status: 409 }))(
+    'affiliate/claim',
+    'POST',
+    { origin: site },
+  );
+  assert.equal(allowedRes.status, 409);
+  assert.equal((await allowedRes.json()).error, friendly);
+
+  const scrubbedRes = await proxy(async () => Response.json({ error: 'internal sql secret' }, { status: 409 }))(
+    'affiliate/claim',
+    'POST',
+    { origin: site },
+  );
+  assert.equal(scrubbedRes.status, 409);
+  assert.doesNotMatch(JSON.stringify(await scrubbedRes.json()), /sql secret/i);
+});
