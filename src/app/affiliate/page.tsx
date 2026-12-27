@@ -1,10 +1,13 @@
 'use client';
 
-import {useAuth} from '@/components/providers/AuthProvider';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
+import { CommunityPanel } from '@/components/layout/CommunityPanel';
+import { useAuth } from '@/components/providers/AuthProvider';
+import panel from '@/components/layout/CommunityPanel.module.css';
+import styles from './affiliate.module.css';
 
 interface AffiliateStats {
   affiliateCode: string;
@@ -27,18 +30,52 @@ interface AffiliateStats {
   }>;
 }
 
+const rewards = [
+  { id: 'starter', name: 'Starter', referrals: 2, icon: 'layers' },
+  { id: 'pro', name: 'Pro', referrals: 3, icon: 'orbit' },
+] as const;
+
+type RewardPlan = (typeof rewards)[number]['id'];
+
+const loginUrl = '/login?next=%2Faffiliate';
+
+function RewardIcon({ icon }: { icon: string }) {
+  return (
+    <span className={styles.icon} aria-hidden="true">
+      <svg className="icon"><use href={`#${icon}`} /></svg>
+    </span>
+  );
+}
+
+function PublicRewards() {
+  return (
+    <ul className={`${styles.rewards} ${styles.publicRewards}`} aria-label="One-time reward options">
+      {rewards.map(({ id, name, referrals, icon }) => (
+        <li key={id}>
+          <RewardIcon icon={icon} />
+          <div>
+            <strong>{name}</strong>
+            <span>One month free</span>
+          </div>
+          <span className={styles.threshold}>{referrals} paid referrals</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function AffiliatePage() {
   const router = useRouter();
   const { authenticated, loading: authLoading, refresh } = useAuth();
   const [stats, setStats] = useState<AffiliateStats | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [claiming, setClaiming] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
+  const [claiming, setClaiming] = useState<RewardPlan | null>(null);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
-
-  const loginUrl = '/login?next=%2Faffiliate';
   const generation = useRef(0);
+  const inviteLink = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+
   const load = useCallback(async (cursor = '') => {
     const request = ++generation.current;
     setLoading(true);
@@ -55,6 +92,10 @@ export default function AffiliatePage() {
       const data: AffiliateStats = await res.json();
       if (request !== generation.current) return;
       setStats(prev => cursor && prev ? { ...data, referrals: [...prev.referrals, ...data.referrals] } : data);
+    } catch {
+      if (request === generation.current) {
+        setLoadError(cursor ? 'Could not load older referrals. Please retry.' : 'Unable to load your referrals. Please retry.');
+      }
     } finally {
       if (request === generation.current) setLoading(false);
     }
@@ -63,13 +104,22 @@ export default function AffiliatePage() {
   useEffect(() => {
     if (authLoading || !authenticated) {
       generation.current++;
+      setStats(null);
       setLoading(false);
       setLoadError(null);
+      setCopyStatus('idle');
+      setNotice(null);
       return;
     }
-    load().catch(() => setLoadError('Unable to load your referrals right now. Please retry.'));
+    void load();
     return () => { generation.current++; };
   }, [authLoading, authenticated, load]);
+
+  useEffect(() => {
+    if (copyStatus !== 'copied') return;
+    const timeout = setTimeout(() => setCopyStatus('idle'), 1800);
+    return () => clearTimeout(timeout);
+  }, [copyStatus]);
 
   const refUrl = stats
     ? `${typeof window !== 'undefined' ? window.location.origin : 'https://www.prixai.xyz'}/ref/${stats.affiliateCode}`
@@ -77,13 +127,18 @@ export default function AffiliatePage() {
 
   const copyLink = async () => {
     if (!refUrl) return;
-    try{await navigator.clipboard.writeText(refUrl);}catch{return setNotice({kind:'warn',text:'Copy the link manually.'});}
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    try {
+      await navigator.clipboard.writeText(refUrl);
+      setCopyStatus('copied');
+    } catch {
+      inviteLink.current?.focus();
+      inviteLink.current?.select();
+      setCopyStatus('error');
+    }
   };
 
-  const claimReward = async (plan: 'starter' | 'pro') => {
-    setClaiming(true);
+  const claimReward = async (plan: RewardPlan) => {
+    setClaiming(plan);
     setNotice(null);
     try {
       const res = await fetch('/api/affiliate/claim', {
@@ -96,236 +151,184 @@ export default function AffiliatePage() {
         router.replace(loginUrl);
         return;
       }
-      const data = await res.json();
       if (!res.ok) {
+        const data = await res.json().catch(() => null);
         setNotice({ kind: 'warn', text: data?.error || 'Could not claim reward.' });
       } else {
-        setNotice({ kind: 'ok', text: `Reward claimed! Your ${plan.toUpperCase()} tier is now applied.` });
-        await Promise.all([load(),refresh(true)]);
+        setStats(prev => prev && { ...prev, rewardClaimed: true });
+        setNotice({ kind: 'ok', text: 'Your one-time reward was claimed.' });
+        await Promise.all([load(), refresh(true).catch(() => undefined)]);
       }
-    } catch {setNotice({kind:'warn',text:'Check your reward status and retry.'});} finally {
-      setClaiming(false);
+    } catch {
+      setNotice({ kind: 'warn', text: 'Check your reward status and retry.' });
+    } finally {
+      setClaiming(null);
     }
   };
 
-  if (!stats) {
-    if (!authLoading && !authenticated) {
-      return (
-        <AppShell>
-          <div className="wrap" style={{ maxWidth: 820 }}>
-            <div className="app-head">
-              <div>
-                <span className="app-eyebrow">Affiliate Program</span>
-                <h1 className="app-title">Earn PRIX <em>Free</em></h1>
-                <p className="app-subtitle">
-                  Share your referral link and earn 1 free month of Starter or Pro when developers you invite subscribe.
-                </p>
-              </div>
-            </div>
-
-            <div className="app-grid app-grid-2" style={{ marginBottom: 24 }}>
-              <div className="app-card">
-                <div className="app-stat-label">Starter Reward</div>
-                <div className="app-stat-value">2 paid</div>
-                <p className="app-stat-meta">Invite 2 paid developers to claim 1 free month of Starter.</p>
-              </div>
-              <div className="app-card app-card-accent">
-                <div className="app-stat-label">Pro Reward</div>
-                <div className="app-stat-value">3 paid</div>
-                <p className="app-stat-meta">Invite 3 paid developers to claim 1 free month of Pro.</p>
-              </div>
-            </div>
-
-            <div className="app-card" style={{ display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'flex-start' }}>
-              <div className="app-stat-label">Sign in required</div>
-              <p className="app-subtitle" style={{ margin: 0 }}>
-                Sign in or create an account with GitHub to get your personal referral link, track signups, and claim rewards. You&apos;ll come right back here.
-              </p>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <Link className="button dark small" href={loginUrl}>
-                  Sign in with GitHub
-                </Link>
-                <Link className="button outline small" href="/pricing">
-                  View plans
-                </Link>
-              </div>
-            </div>
-          </div>
-        </AppShell>
-      );
-    }
-
-    if (loadError) {
-      return (
-        <AppShell>
-          <div className="wrap" style={{ maxWidth: 720 }}>
-            <div className="app-head">
-              <div>
-                <span className="app-eyebrow">Affiliate Program</span>
-                <h1 className="app-title">Earn PRIX <em>Free</em></h1>
-              </div>
-            </div>
-            <div className="app-card">
-              <div className="app-banner app-banner-warn" style={{ marginBottom: 16 }}>
-                <span>{loadError}</span>
-              </div>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="button dark small"
-                  disabled={loading}
-                  onClick={() => load().catch(() => setLoadError('Unable to load your referrals right now. Please retry.'))}
-                >
-                  {loading ? 'Retrying…' : 'Retry'}
-                </button>
-                <Link className="button outline small" href={loginUrl}>
-                  Sign in again
-                </Link>
-              </div>
-            </div>
-          </div>
-        </AppShell>
-      );
-    }
-
+  if (!stats || !authenticated) {
+    const guest = !authLoading && !authenticated;
     return (
       <AppShell>
-        <div className="wrap" style={{ maxWidth: 820 }} aria-busy="true">
-          <div className="app-head">
-            <div>
-              <span className="app-eyebrow">Affiliate Program</span>
-              <h1 className="app-title">Earn PRIX <em>Free</em></h1>
-              <p className="app-subtitle">Invite 2 paid developers for Starter or 3 paid developers for Pro.</p>
+        <CommunityPanel
+          artwork="affiliate"
+          title={<>Earn a <em>free month.</em></>}
+          intro="Share your PRIX referral link with developers. When they subscribe, you can earn one free month of Starter or Pro."
+        >
+          <PublicRewards />
+          {guest ? (
+            <div className={styles.guestActions}>
+              <div className={styles.guestLinks}>
+                <p>Sign in to get your referral link.</p>
+                <Link className={styles.textLink} href="/pricing">
+                  View plans <span aria-hidden="true">→</span>
+                </Link>
+              </div>
+              <Link className={`${panel.send} ${styles.primaryAction}`} href={loginUrl}>
+                Sign in with GitHub
+                <svg className="icon brand" aria-hidden="true"><use href="#github" /></svg>
+              </Link>
             </div>
-          </div>
-          <div className="app-card">
-            <p className="app-subtitle" style={{ marginBottom: 0 }}>Loading your referral link and stats…</p>
-          </div>
-        </div>
+          ) : loadError ? (
+            <div className={styles.guestActions}>
+              <p role="alert" className={styles.warning}>{loadError}</p>
+              <button
+                className={`${panel.send} ${styles.primaryAction}`}
+                type="button"
+                disabled={loading}
+                onClick={() => void load()}
+              >
+                {loading ? 'Retrying…' : 'Retry'}
+              </button>
+              <Link className={styles.textLink} href={loginUrl}>Sign in again</Link>
+            </div>
+          ) : (
+            <p role="status" className={styles.hint}>Loading your referral details…</p>
+          )}
+        </CommunityPanel>
       </AppShell>
     );
   }
 
-  const starterReq = stats.tiers?.starter?.requiredReferrals ?? 2;
-  const proReq = stats.tiers?.pro?.requiredReferrals ?? 3;
-  const starterPct = Math.min(100, (stats.paidReferralCount / starterReq) * 100);
-  const proPct = Math.min(100, (stats.paidReferralCount / proReq) * 100);
+  const paid = stats.paidReferralCount;
+  const plans = rewards.map(plan => ({
+    ...plan,
+    required: stats.tiers?.[plan.id]?.requiredReferrals ?? plan.referrals,
+  }));
+  const canClaim = plans.some(plan => paid >= plan.required);
+  const status = stats.rewardClaimed ? 'Claimed' : canClaim ? 'Ready to claim' : 'In progress';
+  const cursor = stats.nextCursor;
+  const copied = copyStatus === 'copied';
 
   return (
     <AppShell>
-      <div className="wrap">
-        <div className="app-head">
-          <div>
-            <span className="app-eyebrow">Affiliate Portal</span>
-            <h1 className="app-title">Earn PRIX <em>Free</em></h1>
-            <p className="app-subtitle">Share your invite link and unlock Starter or Pro rewards automatically.</p>
-          </div>
-          <nav className="app-subnav" aria-label="Dashboard sections">
-            <Link href="/dashboard">Repositories</Link>
-            <Link href="/dashboard/profile">Profile</Link>
-            <Link href="/dashboard/settings/billing">Billing</Link>
-            <Link href="/affiliate" aria-current="page">Affiliate</Link>
-          </nav>
+      <CommunityPanel
+        artwork="affiliate"
+        title={<>Your <em>referrals.</em></>}
+        intro="Share your link with other developers. Each paid subscription brings you closer to a free month."
+      >
+        <div className={styles.overview}>
+          <dl className={styles.totals}>
+            <div><dt>Signups</dt><dd>{stats.referralCount}</dd></div>
+            <div><dt>Paid referrals</dt><dd>{paid}</dd></div>
+            <div>
+              <dt>Reward</dt>
+              <dd>{status}</dd>
+            </div>
+          </dl>
+          <a className={styles.textLink} href="#referral-rewards">
+            View rewards <span aria-hidden="true">↓</span>
+          </a>
         </div>
 
-        {notice && (
-          <div className={`app-banner ${notice.kind === 'warn' ? 'app-banner-warn' : 'app-banner-ok'}`}>
-            <span>{notice.text}</span>
-          </div>
-        )}
-
-        <div className="app-card app-card-accent" style={{ marginBottom: 24 }}>
-          <div className="app-stat-label" style={{ marginBottom: 10 }}>Your Referral Link</div>
-          <div className="app-copy-row">
-            <input className="app-input" readOnly value={refUrl} style={{ fontFamily: 'var(--mono)' }} />
-            <button type="button" className="button primary small" onClick={copyLink}>
-              {copied ? 'Copied!' : 'Copy link'}
-            </button>
-          </div>
-        </div>
-
-        <div className="app-grid app-grid-3" style={{ marginBottom: 24 }}>
-          <div className="app-card">
-            <div className="app-stat-label">Joined</div>
-            <div className="app-stat-value">{stats.referralCount}</div>
-            <div className="app-stat-meta">Total signups via your link</div>
-          </div>
-          <div className="app-card">
-            <div className="app-stat-label">Paid Conversions</div>
-            <div className="app-stat-value">{stats.paidReferralCount}</div>
-            <div className="app-stat-meta">Count toward free tier rewards</div>
-          </div>
-          <div className="app-card">
-            <div className="app-stat-label">Reward Status</div>
-            <div className="app-stat-value" style={{ fontSize: '1.4rem' }}>
-              {stats.rewardClaimed ? 'Claimed' : 'Available'}
-            </div>
-            <div className="app-stat-meta">
-              {stats.queuedPlan ? `QUEUED: ${stats.queuedPlan.toUpperCase()}` : `Current: ${stats.currentPlan.toUpperCase()}`}
-            </div>
-          </div>
-        </div>
-
-        <div className="app-grid app-grid-2" style={{ marginBottom: 24 }}>
-          <div className="app-card">
-            <div className="app-stat-label">Starter Reward ({stats.paidReferralCount}/{starterReq} paid)</div>
-            <div className="app-progress">
-              <div className="app-progress-fill" style={{ width: `${starterPct}%` }} />
-            </div>
-            <button
-              type="button"
-              className="button dark small"
-              style={{ marginTop: 12 }}
-              disabled={claiming || stats.rewardClaimed || stats.paidReferralCount < starterReq}
-              onClick={() => claimReward('starter')}
-            >
-              {stats.rewardClaimed ? 'Already claimed' : 'Claim Starter'}
-            </button>
-          </div>
-
-          <div className="app-card">
-            <div className="app-stat-label">Pro Reward ({stats.paidReferralCount}/{proReq} paid)</div>
-            <div className="app-progress">
-              <div className="app-progress-fill" style={{ width: `${proPct}%` }} />
-            </div>
-            <button
-              type="button"
-              className="button primary small"
-              style={{ marginTop: 12 }}
-              disabled={claiming || stats.rewardClaimed || stats.paidReferralCount < proReq}
-              onClick={() => claimReward('pro')}
-            >
-              {stats.rewardClaimed ? 'Already claimed' : 'Claim Pro'}
-            </button>
-          </div>
-        </div>
-        <p className="app-stat-meta" style={{ margin: '-12px 0 24px' }}>
-          One-time reward: redeem <strong>1 free month</strong> of Starter at 2 paid referrals, or wait for 3 paid referrals to redeem <strong>1 free month</strong> of Pro.
-        </p>
-
-        <div className="app-card">
-          <div className="app-stat-label" style={{ marginBottom: 12 }}>Referrals</div>
-          {stats.nextCursor && <button disabled={loading} onClick={()=>load(stats.nextCursor!).catch(()=>setNotice({kind:'warn',text:'Retry loading referrals.'}))}>Load older referrals</button>}
-          {stats.referrals.length === 0 ? (
-            <p className="app-subtitle">No referrals yet. Share your link to start earning!</p>
-          ) : (
-            <div className="app-repo-list">
-              {stats.referrals.map((r, i) => (
-                <div key={`${r.referred_username}-${i}`} className="app-repo-row">
-                  <div>
-                    <div className="app-repo-name">@{r.referred_username}</div>
-                    <div className="app-repo-meta">
-                      Joined {new Date(r.created_at).toLocaleDateString()}
-                    </div>
-                  </div>
-                  <span className={`app-badge ${r.has_purchased ? 'app-badge-green' : ''}`}>
-                    {r.has_purchased ? `Paid (${r.purchased_plan || 'pro'})` : 'Signed up'}
-                  </span>
-                </div>
-              ))}
-            </div>
+        <div className={styles.share}>
+          <label className={styles.linkLabel}>
+            Your referral link
+            <input id="invite-link" ref={inviteLink} readOnly value={refUrl} onFocus={event => event.target.select()} />
+          </label>
+          {copyStatus === 'error' && (
+            <p role="alert" className={styles.warning}>Copy the selected link with your device’s copy command.</p>
           )}
+          <button className={`${panel.send} ${styles.primaryAction}`} type="button" onClick={copyLink}>
+            <span aria-live="polite">
+              {copied ? 'Copied!' : 'Copy link'}
+            </span>
+            <svg className="icon" aria-hidden="true"><use href={copied ? '#tick' : '#copy-icon'} /></svg>
+          </button>
         </div>
+      </CommunityPanel>
+
+      <div className={styles.details}>
+        <section className={styles.card} aria-labelledby="referral-rewards">
+          <h2 id="referral-rewards">Your rewards</h2>
+          <p className={styles.caption}>
+            {stats.rewardClaimed
+              ? 'You’ve used your one-time reward.'
+              : 'Claim a free month of Starter when you qualify or save your reward for Pro.'}
+          </p>
+          <ul className={styles.rewards}>
+            {plans.map(({ id, name, icon, required }) => (
+              <li key={id}>
+                <RewardIcon icon={icon} />
+                <div>
+                  <strong>{name}</strong>
+                  <span>{paid} / {required} paid</span>
+                  <progress max={required} value={Math.min(paid, required)} aria-label={`${name} reward progress`} />
+                </div>
+                <button
+                  type="button"
+                  className={styles.claim}
+                  disabled={loading || !!claiming || stats.rewardClaimed || paid < required}
+                  onClick={() => void claimReward(id)}
+                >
+                  {stats.rewardClaimed ? 'Claimed' : claiming === id ? 'Claiming…' : `Claim ${name}`}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className={styles.plan}>
+            {stats.queuedPlan ? 'Queued plan' : 'Current plan'} <strong>{(stats.queuedPlan || stats.currentPlan).replaceAll('_', ' ')}</strong>
+          </p>
+          {notice && (
+            <p role={notice.kind === 'warn' ? 'alert' : 'status'} className={notice.kind === 'warn' ? styles.warning : styles.success}>
+              {notice.text}
+            </p>
+          )}
+        </section>
+
+        <section className={styles.card} aria-labelledby="referral-history">
+          <h2 id="referral-history">Referral history</h2>
+          {stats.referrals.length === 0 ? (
+            <p className={styles.caption}>When someone signs up with your link, they’ll appear here.</p>
+          ) : (
+            <ul className={styles.people}>
+              {stats.referrals.map((referral, index) => (
+                <li key={`${referral.referred_username}-${index}`}>
+                  <strong>@{referral.referred_username}</strong>
+                  <span>Joined {new Date(referral.created_at).toLocaleDateString()}</span>
+                  <span className={referral.has_purchased ? styles.paid : undefined}>
+                    {referral.has_purchased ? `Paid (${referral.purchased_plan || 'pro'})` : 'Signed up'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {cursor && (
+            <button type="button" className={styles.more} disabled={loading || !!claiming} onClick={() => void load(cursor)}>
+              {loading && !claiming ? 'Loading…' : 'Load older referrals'}
+            </button>
+          )}
+          {loadError && <p role="alert" className={styles.warning}>{loadError}</p>}
+        </section>
+      </div>
+
+      <div className={styles.navigation}>
+        <nav className={`app-subnav ${styles.nav}`} aria-label="Dashboard sections">
+          <Link href="/dashboard">Repositories</Link>
+          <Link href="/dashboard/profile">Profile</Link>
+          <Link href="/dashboard/settings/billing">Billing</Link>
+          <Link href="/affiliate" aria-current="page">Affiliate</Link>
+        </nav>
       </div>
     </AppShell>
   );
