@@ -7,9 +7,11 @@ import { AppShell } from '@/components/layout/AppShell';
 import { useAuth } from '@/components/providers/AuthProvider';
 function SuccessInner() {
   const params = useSearchParams();
-  const [status, setStatus] = useState<'verifying' | 'ok' | 'error'>('verifying');
+  const [status, setStatus] = useState<'verifying' | 'ok' | 'auth' | 'error'>('verifying');
   const [error, setError] = useState<string | null>(null);
   const { refresh } = useAuth();
+  const qs = params.toString();
+  const loginUrl = `/login?next=${encodeURIComponent(qs ? `/checkout/success?${qs}` : '/checkout/success')}`;
   useEffect(() => {
     setStatus('verifying');
     setError(null);
@@ -31,6 +33,10 @@ function SuccessInner() {
           ),
         });
         if (!active) return;
+        if (res.status === 401) {
+          setStatus('auth');
+          return;
+        }
         if (res.status === 202 && attempt < 8) {
           timer = setTimeout(() => void confirm(attempt + 1), 2500);
           return;
@@ -78,6 +84,19 @@ function SuccessInner() {
             </p>
             <Link className="button primary" href="/dashboard?refresh=true">
               Open Dashboard
+            </Link>
+          </>
+        )}
+        {status === 'auth' && (
+          <>
+            <h1 className="app-title" style={{ fontSize: '1.9rem' }}>
+              Sign in to <em>confirm</em>
+            </h1>
+            <p className="app-subtitle" style={{ margin: '10px auto 22px' }}>
+              Your session expired while returning from checkout. Sign in with GitHub and we&apos;ll finish verifying your payment right away.
+            </p>
+            <Link className="button dark" href={loginUrl}>
+              Sign in with GitHub
             </Link>
           </>
         )}

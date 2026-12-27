@@ -151,7 +151,18 @@ export function SiteHeader({ subpage = false }: { subpage?: boolean } = {}) {
                 <span>@{user.username}</span>
               </Link>
             ) : (
-              <Link className="button dark small" href="/login">
+              <Link
+                className="button dark small"
+                href={
+                  pathname &&
+                  pathname !== '/' &&
+                  pathname !== '/login' &&
+                  !pathname.startsWith('/login/') &&
+                  !pathname.startsWith('/ref/')
+                    ? `/login?next=${encodeURIComponent(pathname)}`
+                    : '/login'
+                }
+              >
                 Sign in
               </Link>
             )}

@@ -82,6 +82,10 @@ export default function BillingSettingsPage() {
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
       });
+      if (res.status === 401) {
+        router.replace('/login?next=%2Fdashboard%2Fsettings%2Fbilling');
+        return;
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setNotice({ kind: 'warn', text: data?.error || `Could not ${action} subscription.` });
@@ -101,8 +105,25 @@ export default function BillingSettingsPage() {
       <AppShell>
         <div className="wrap" aria-busy={!notice}>
           {notice ? (
-            <div className="app-banner app-banner-warn">
-              <span>{notice.text}</span>
+            <div className="app-card">
+              <div className="app-banner app-banner-warn" style={{ marginBottom: 14 }}>
+                <span>{notice.text}</span>
+              </div>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="button dark small"
+                  onClick={() => {
+                    setNotice(null);
+                    load().catch(() => setNotice({ kind: 'warn', text: 'Unable to load billing. Reload to retry.' }));
+                  }}
+                >
+                  Retry
+                </button>
+                <Link className="button outline small" href="/login?next=%2Fdashboard%2Fsettings%2Fbilling">
+                  Sign in with GitHub
+                </Link>
+              </div>
             </div>
           ) : (
             <>

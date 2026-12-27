@@ -95,8 +95,31 @@ function CheckoutInner() {
     return (
       <div className="wrap" style={{ maxWidth: 880 }} aria-busy={!error}>
         {error ? (
-          <div className="app-banner app-banner-warn">
-            <span>{error}</span>
+          <div className="app-card">
+            <div className="app-banner app-banner-warn" style={{ marginBottom: 14 }}>
+              <span>{error}</span>
+            </div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="button dark small"
+                onClick={() => {
+                  setError(null);
+                  refresh(true)
+                    .then((profile) => {
+                      if (!profile) return router.replace(loginRedirectUrl);
+                      setProvider(profile.subscriptionProvider);
+                      setAuthChecked(true);
+                    })
+                    .catch(() => setError('Cannot load your profile. Reload to retry.'));
+                }}
+              >
+                Retry
+              </button>
+              <Link className="button outline small" href={loginRedirectUrl}>
+                Sign in with GitHub
+              </Link>
+            </div>
           </div>
         ) : (
           <>
@@ -144,6 +167,10 @@ function CheckoutInner() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...saved.resp, plan: saved.plan, region: saved.region }),
       });
+      if (res.status === 401) {
+        router.push(loginRedirectUrl);
+        return;
+      }
       if (!res.ok || !(await res.json()).success) throw new Error();
       await refresh(true);
       sessionStorage.removeItem('prix.pending');

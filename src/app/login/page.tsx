@@ -52,6 +52,33 @@ function LoginInner() {
     return null;
   })();
 
+  const returnNotice = (() => {
+    if (checkoutPlanLabel) {
+      return `Sign in with GitHub to continue checking out ${checkoutPlanLabel}. You'll come right back here.`;
+    }
+    if (msgParam === 'auth_required_purchase' || safeNext.startsWith('/checkout/success')) {
+      return safeNext.startsWith('/checkout/success')
+        ? "Sign in with GitHub to finish confirming your payment. You'll come right back here."
+        : 'Please sign in with GitHub before completing checkout.';
+    }
+    if (safeNext === '/affiliate' || safeNext.startsWith('/affiliate?')) {
+      return "Sign in with GitHub to view your affiliate link and claim rewards. You'll come right back here.";
+    }
+    if (safeNext.startsWith('/dashboard/settings/billing')) {
+      return "Sign in with GitHub to manage your billing and subscription. You'll come right back here.";
+    }
+    if (safeNext.startsWith('/dashboard/profile')) {
+      return "Sign in with GitHub to view your profile. You'll come right back here.";
+    }
+    if (safeNext.startsWith('/dashboard') && safeNext.includes('invite=')) {
+      return "Sign in with GitHub to accept your team invitation. You'll come right back here.";
+    }
+    if (safeNext.startsWith('/dashboard')) {
+      return "Sign in with GitHub to open your dashboard. You'll come right back here.";
+    }
+    return null;
+  })();
+
   useEffect(() => {
     if (!checking && authenticated) {
       router.replace(safeNext || '/dashboard');
@@ -125,13 +152,9 @@ function LoginInner() {
           </div>
         )}
 
-        {(msgParam === 'auth_required_purchase' || checkoutPlanLabel) && (
+        {returnNotice && (
           <div className="app-banner" style={{ textAlign: 'left', marginBottom: 18 }}>
-            <span>
-              {checkoutPlanLabel
-                ? `Sign in with GitHub to continue checking out ${checkoutPlanLabel}. You'll come right back here.`
-                : 'Please sign in with GitHub before completing checkout.'}
-            </span>
+            <span>{returnNotice}</span>
           </div>
         )}
 

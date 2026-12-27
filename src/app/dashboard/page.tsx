@@ -83,16 +83,20 @@ function DashboardInner() {
   };
 
   const requestEpoch=useRef(0);
+  const getLoginUrl = useCallback(() => {
+    const sp = new URLSearchParams(params.toString());
+    sp.delete('refresh');
+    const qs = sp.toString();
+    const target = qs ? `/dashboard?${qs}` : '/dashboard';
+    return `/login?next=${encodeURIComponent(target)}`;
+  }, [params]);
+
   const loadUserAndRepos = useCallback(async (force = false): Promise<RepoItem[]> => {
     const epoch=++requestEpoch.current;
     const profile = await refreshAuth(force);
     if(epoch!==requestEpoch.current)return [];
     if (!profile) {
-      const sp = new URLSearchParams(params.toString());
-      sp.delete('refresh');
-      const qs = sp.toString();
-      const target = qs ? `/dashboard?${qs}` : '/dashboard';
-      router.replace(`/login?next=${encodeURIComponent(target)}`);
+      router.replace(getLoginUrl());
       return [];
     }
 
@@ -122,10 +126,10 @@ function DashboardInner() {
     }
 
     setUser(profile);
-    if (repoRes.status === 401) {await signOut(); router.replace('/login');}
+    if (repoRes.status === 401) {await signOut(); router.replace(getLoginUrl());}
     else setMessage({kind:'warn', text:'GitHub unavailable. Please retry.'});
     return [];
-  }, [refreshAuth, router, signOut, params]);
+  }, [refreshAuth, router, signOut, getLoginUrl]);
 
   useEffect(() => {
     let active = true;
@@ -269,8 +273,28 @@ function DashboardInner() {
     return (
       <div className="wrap" aria-busy={!message}>
         {message ? (
-          <div className="app-banner app-banner-warn">
-            <span>{message.text}</span>
+          <div className="app-card">
+            <div className="app-banner app-banner-warn" style={{ marginBottom: 14 }}>
+              <span>{message.text}</span>
+            </div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="button dark small"
+                onClick={() => {
+                  setMessage(null);
+                  setLoading(true);
+                  loadUserAndRepos(true)
+                    .catch(() => setMessage({ kind: 'warn', text: 'Failed to load dashboard data.' }))
+                    .finally(() => setLoading(false));
+                }}
+              >
+                Retry
+              </button>
+              <Link className="button outline small" href={getLoginUrl()}>
+                Sign in with GitHub
+              </Link>
+            </div>
           </div>
         ) : (
           <>

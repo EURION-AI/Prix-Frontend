@@ -29,23 +29,26 @@ interface AffiliateStats {
 
 export default function AffiliatePage() {
   const router = useRouter();
-  const {refresh}=useAuth();
+  const { authenticated, loading: authLoading, refresh } = useAuth();
   const [stats, setStats] = useState<AffiliateStats | null>(null);
   const [copied, setCopied] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
 
+  const loginUrl = '/login?next=%2Faffiliate';
   const generation = useRef(0);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const load = useCallback(async (cursor = '') => {
     const request = ++generation.current;
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await fetch('/api/affiliate/stats' +
         (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), { credentials: 'include' });
       if (request !== generation.current) return;
       if (res.status === 401) {
-        router.replace('/login');
+        router.replace(loginUrl);
         return;
       }
       if (!res.ok) throw new Error();
@@ -58,9 +61,15 @@ export default function AffiliatePage() {
   }, [router]);
 
   useEffect(() => {
-    load().catch(() => setNotice({kind:'warn',text:'Unable to load referrals. Reload to retry.'}));
+    if (authLoading || !authenticated) {
+      generation.current++;
+      setLoading(false);
+      setLoadError(null);
+      return;
+    }
+    load().catch(() => setLoadError('Unable to load your referrals right now. Please retry.'));
     return () => { generation.current++; };
-  }, [load]);
+  }, [authLoading, authenticated, load]);
 
   const refUrl = stats
     ? `${typeof window !== 'undefined' ? window.location.origin : 'https://www.prixai.xyz'}/ref/${stats.affiliateCode}`
@@ -83,6 +92,10 @@ export default function AffiliatePage() {
         credentials: 'include',
         body: JSON.stringify({ plan }),
       });
+      if (res.status === 401) {
+        router.replace(loginUrl);
+        return;
+      }
       const data = await res.json();
       if (!res.ok) {
         setNotice({ kind: 'warn', text: data?.error || 'Could not claim reward.' });
@@ -96,10 +109,88 @@ export default function AffiliatePage() {
   };
 
   if (!stats) {
-    if(notice)return <AppShell><p>{notice.text}</p></AppShell>;
+    if (!authLoading && !authenticated) {
+      return (
+        <AppShell>
+          <div className="wrap" style={{ maxWidth: 820 }}>
+            <div className="app-head">
+              <div>
+                <span className="app-eyebrow">Affiliate Program</span>
+                <h1 className="app-title">Earn PRIX <em>Free</em></h1>
+                <p className="app-subtitle">
+                  Share your referral link and earn 1 free month of Starter or Pro when developers you invite subscribe.
+                </p>
+              </div>
+            </div>
+
+            <div className="app-grid app-grid-2" style={{ marginBottom: 24 }}>
+              <div className="app-card">
+                <div className="app-stat-label">Starter Reward</div>
+                <div className="app-stat-value">2 paid</div>
+                <p className="app-stat-meta">Invite 2 paid developers to claim 1 free month of Starter.</p>
+              </div>
+              <div className="app-card app-card-accent">
+                <div className="app-stat-label">Pro Reward</div>
+                <div className="app-stat-value">3 paid</div>
+                <p className="app-stat-meta">Invite 3 paid developers to claim 1 free month of Pro.</p>
+              </div>
+            </div>
+
+            <div className="app-card" style={{ display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'flex-start' }}>
+              <div className="app-stat-label">Sign in required</div>
+              <p className="app-subtitle" style={{ margin: 0 }}>
+                Sign in or create an account with GitHub to get your personal referral link, track signups, and claim rewards. You&apos;ll come right back here.
+              </p>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <Link className="button dark small" href={loginUrl}>
+                  Sign in with GitHub
+                </Link>
+                <Link className="button outline small" href="/pricing">
+                  View plans
+                </Link>
+              </div>
+            </div>
+          </div>
+        </AppShell>
+      );
+    }
+
+    if (loadError) {
+      return (
+        <AppShell>
+          <div className="wrap" style={{ maxWidth: 720 }}>
+            <div className="app-head">
+              <div>
+                <span className="app-eyebrow">Affiliate Program</span>
+                <h1 className="app-title">Earn PRIX <em>Free</em></h1>
+              </div>
+            </div>
+            <div className="app-card">
+              <div className="app-banner app-banner-warn" style={{ marginBottom: 16 }}>
+                <span>{loadError}</span>
+              </div>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="button dark small"
+                  disabled={loading}
+                  onClick={() => load().catch(() => setLoadError('Unable to load your referrals right now. Please retry.'))}
+                >
+                  {loading ? 'Retrying…' : 'Retry'}
+                </button>
+                <Link className="button outline small" href={loginUrl}>
+                  Sign in again
+                </Link>
+              </div>
+            </div>
+          </div>
+        </AppShell>
+      );
+    }
+
     return (
       <AppShell>
-        <div className="wrap">
+        <div className="wrap" style={{ maxWidth: 820 }} aria-busy="true">
           <div className="app-head">
             <div>
               <span className="app-eyebrow">Affiliate Program</span>
@@ -108,8 +199,7 @@ export default function AffiliatePage() {
             </div>
           </div>
           <div className="app-card">
-            <p className="app-subtitle" style={{ marginBottom: 16 }}>Loading your referral link and stats…</p>
-            <Link className="button dark small" href="/login">Sign in to view your link</Link>
+            <p className="app-subtitle" style={{ marginBottom: 0 }}>Loading your referral link and stats…</p>
           </div>
         </div>
       </AppShell>

@@ -43,16 +43,30 @@ export default function ProfilePage() {
     }
   };
 
+  const loginUrl = '/login?next=%2Fdashboard%2Fprofile';
+
   useEffect(() => {
     if (!loading && !user) {
-      router.replace('/login');
+      router.replace(loginUrl);
     }
   }, [loading, user, router]);
 
   if (!user) {
     return (
       <AppShell>
-        <div className="wrap"><p className="app-subtitle">Loading profile…</p></div>
+        <div className="wrap" style={{ maxWidth: 680 }}>
+          <div className="app-card">
+            <div className="app-stat-label" style={{ marginBottom: 6 }}>Account</div>
+            <p className="app-subtitle" style={{ margin: '0 0 14px' }}>
+              {loading ? 'Loading profile…' : 'Sign in with GitHub to view your profile.'}
+            </p>
+            {!loading && (
+              <Link className="button dark small" href={loginUrl}>
+                Sign in with GitHub
+              </Link>
+            )}
+          </div>
+        </div>
       </AppShell>
     );
   }

@@ -148,21 +148,36 @@ describe('Frontend Security & Architecture Checks', () => {
     scanDirs.forEach(walk);
   });
 
-  it('preserves login return redirects and UX flows across checkout, billing, pricing, and dashboard', () => {
+  it('preserves login return redirects and UX flows across checkout, billing, pricing, affiliate, profile, and dashboard', () => {
     const checkout = readText('src/app/checkout/page.tsx');
+    const checkoutSuccess = readText('src/app/checkout/success/page.tsx');
     const billing = readText('src/app/dashboard/settings/billing/page.tsx');
+    const profile = readText('src/app/dashboard/profile/page.tsx');
+    const affiliate = readText('src/app/affiliate/page.tsx');
     const login = readText('src/app/login/page.tsx');
+    const header = readText('src/components/layout/SiteHeader.tsx');
     const pricing = readText('src/components/sections/PricingSection.tsx');
     const dashboard = readText('src/app/dashboard/page.tsx');
     const teams = readText('src/components/dashboard/TeamOrganizations.tsx');
     assert.match(checkout, /next=\$\{encodeURIComponent\(returnPath\)\}/);
+    assert.match(checkoutSuccess, /res\.status === 401/);
+    assert.match(checkoutSuccess, /\/login\?next=/);
     assert.match(billing, /\/login\?next=/);
+    assert.match(billing, /res\.status === 401/);
+    assert.match(profile, /\/login\?next=%2Fdashboard%2Fprofile/);
+    assert.match(affiliate, /\/login\?next=%2Faffiliate/);
+    assert.match(affiliate, /if \(authLoading \|\| !authenticated\)/);
+    assert.doesNotMatch(affiliate, /router\.replace\('\/login'\)/);
+    assert.doesNotMatch(affiliate, /<AppShell><p>\{notice\.text\}<\/p><\/AppShell>/);
+    assert.match(header, /\/login\?next=/);
     assert.match(login, /isSafeRelativePath/);
     assert.match(login, /\/api\/auth\/github\?next=/);
+    assert.match(login, /safeNext === '\/affiliate'/);
     assert.match(pricing, /useAuth\(/);
     assert.match(pricing, /Manage in Billing/);
     assert.match(dashboard, /role="tablist"/);
     assert.match(dashboard, /Quick Setup/);
+    assert.match(dashboard, /if \(repoRes\.status === 401\) \{await signOut\(\); router\.replace\(getLoginUrl\(\)\);\}/);
     assert.match(teams, /Copy invite link/);
   });
 
