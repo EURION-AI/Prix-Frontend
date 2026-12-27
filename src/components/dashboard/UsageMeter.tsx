@@ -82,8 +82,8 @@ export function UsageMeter({ user, compact = false }: { user: AuthUser; compact?
 
       {
         <small>
-          {user.prsReviewed} reviews, {user.fixes} fixes, {user.plans} plans this period
-          {user.plan === 'free' && <> · {user.dailyReviews}/5 reviews today · 3 fixes and 3 plans per month</>}
+          {user.prsReviewed} reviews, {user.fixes} fixes, merges or test requests, {user.plans} plans this period
+          {user.plan === 'free' && <> · {user.dailyReviews}/5 reviews today · 3 shared fix requests and 3 plans per month</>}
           {user.plan === 'starter' && <> · 50 plans per month</>}
           {user.resetsAt && <> · Resets {new Date(user.resetsAt).toLocaleDateString()}</>}
         </small>
