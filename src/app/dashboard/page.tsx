@@ -682,7 +682,7 @@ function DashboardInner() {
 
 export default function DashboardPage() {
   return (
-    <AppShell>
+    <AppShell ambient="dashboard">
       <Suspense fallback={<div className="wrap"><p className="app-subtitle">Loading dashboard…</p></div>}>
         <DashboardInner />
       </Suspense>

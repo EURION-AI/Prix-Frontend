@@ -102,7 +102,7 @@ export default function BillingSettingsPage() {
 
   if (!user) {
     return (
-      <AppShell>
+      <AppShell ambient="dashboard">
         <div className="wrap" aria-busy={!notice}>
           {notice ? (
             <div className="app-card">
@@ -175,7 +175,7 @@ export default function BillingSettingsPage() {
         : 'app-badge';
 
   return (
-    <AppShell>
+    <AppShell ambient="dashboard">
       <div className="wrap">
         <div className="app-head">
           <div>

@@ -6,7 +6,8 @@ export type AmbientVariant =
   | 'impact'
   | 'testimonials'
   | 'setup'
-  | 'pricing';
+  | 'pricing'
+  | 'dashboard';
 
 /**
  * Subtle architectural SVG corner linework matching PRIX's existing `.faq-deco` visual language.
@@ -165,6 +166,44 @@ export function SectionAmbient({ variant }: { variant: AmbientVariant }) {
             <circle cx="236" cy="126" r="4" className="amb-ring" />
             <circle cx="236" cy="126" r="1.8" className="amb-dot" />
             <path className="amb-cross" d="M180 144 h8 m-4 -4 v8" />
+          </svg>
+        </>
+      )}
+      {variant === 'dashboard' && (
+        <>
+          <svg className="amb-svg amb-tr" viewBox="0 0 340 220" fill="none">
+            <g className="amb-lines">
+              <path pathLength={1} d="M348 30 H238 Q224 30 214 40 L174 80 Q164 90 150 90 H82" />
+              <path pathLength={1} d="M348 76 H276 Q262 76 252 86 L224 114 Q214 124 200 124 H142" />
+            </g>
+            <path className="amb-pulse p1" pathLength={1} d="M348 30 H238 Q224 30 214 40 L174 80 Q164 90 150 90 H82" />
+            <path className="amb-pulse p2" pathLength={1} d="M348 76 H276 Q262 76 252 86 L224 114 Q214 124 200 124 H142" />
+            <circle cx="82" cy="90" r="4" className="amb-ring" />
+            <circle cx="82" cy="90" r="1.8" className="amb-dot" />
+            <circle cx="142" cy="124" r="3.4" className="amb-ring" />
+            <circle cx="142" cy="124" r="1.5" className="amb-dot" />
+            <path className="amb-cross" d="M274 52 h8 m-4 -4 v8 M146 48 h7 m-3.5 -3.5 v7" />
+          </svg>
+          <svg className="amb-svg amb-ml" viewBox="0 0 260 220" fill="none">
+            <g className="amb-lines">
+              <circle cx="0" cy="110" r="102" />
+              <circle cx="0" cy="110" r="148" strokeDasharray="3 11" />
+            </g>
+            <path className="amb-pulse p3" pathLength={1} d="M0 8 A102 102 0 0 1 0 212" />
+            <circle cx="102" cy="110" r="3.8" className="amb-ring" />
+            <circle cx="102" cy="110" r="1.7" className="amb-dot" />
+            <path className="amb-cross" d="M62 46 h8 m-4 -4 v8" />
+          </svg>
+          <svg className="amb-svg amb-br" viewBox="0 0 320 200" fill="none">
+            <g className="amb-lines">
+              <path pathLength={1} d="M328 152 H222 Q208 152 198 142 L158 102 Q148 92 134 92 H76" />
+              <path pathLength={1} d="M328 106 H256 Q242 106 232 96 L206 70" />
+            </g>
+            <path className="amb-pulse p4" pathLength={1} d="M328 152 H222 Q208 152 198 142 L158 102 Q148 92 134 92 H76" />
+            <circle cx="76" cy="92" r="4" className="amb-ring" />
+            <circle cx="76" cy="92" r="1.8" className="amb-dot" />
+            <circle cx="206" cy="70" r="3.4" className="amb-ring" />
+            <circle cx="206" cy="70" r="1.5" className="amb-dot" />
           </svg>
         </>
       )}

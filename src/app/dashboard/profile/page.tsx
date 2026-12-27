@@ -54,7 +54,7 @@ export default function ProfilePage() {
 
   if (!user) {
     return (
-      <AppShell>
+      <AppShell ambient="dashboard">
         <div className="wrap" style={{ maxWidth: 680 }}>
           <div className="app-card">
             <div className="app-stat-label" style={{ marginBottom: 6 }}>Account</div>
@@ -75,7 +75,7 @@ export default function ProfilePage() {
   const meta = PLAN_META[user.plan] || PLAN_META.free;
 
   return (
-    <AppShell>
+    <AppShell ambient="dashboard">
       <div className="wrap">
         <div className="app-head">
           <div>

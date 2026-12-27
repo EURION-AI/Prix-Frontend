@@ -53,6 +53,34 @@
   mask-image: linear-gradient(to right, black 52%, transparent);
 }
 
+.amb-ml {
+  top: clamp(220px, 34%, 380px);
+  left: 0;
+  width: clamp(190px, 18vw, 270px);
+  mask-image: linear-gradient(to right, black 46%, transparent);
+}
+
+.ambient-dashboard .amb-svg {
+  opacity: 0.56;
+}
+
+.ambient-dashboard .amb-tr {
+  top: 4px;
+}
+
+.ambient-dashboard .amb-br {
+  bottom: 18px;
+}
+
+.app-shell {
+  position: relative;
+}
+
+.app-shell > .wrap {
+  position: relative;
+  z-index: 1;
+}
+
 .amb-lines {
   stroke: color-mix(in srgb, var(--rust) 24%, transparent);
   stroke-width: 1.1;
