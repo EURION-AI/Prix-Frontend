@@ -57,6 +57,8 @@ function DashboardInner() {
   const [installModalRepo, setInstallModalRepo] = useState<RepoItem | null>(null);
   const [recheckingModal, setRecheckingModal] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+  const [dismissedSetupModal, setDismissedSetupModal] = useState(false);
+  const [checkingSetup, setCheckingSetup] = useState(false);
   const inviteParam = params.get('invite') || '';
   const [activeTab, setActiveTab] = useState<DashboardTab>(() =>
     inviteParam ? 'team' : parseDashboardTab(params.get('tab')),
@@ -160,14 +162,20 @@ function DashboardInner() {
 
   const checkInstallation = async () => {
     setMessage(null);
-    const res = await fetch('/api/github/discover-installation', { method:'POST', credentials: 'include' }).catch(()=>null);
-    const data = await res?.json().catch(()=>null);
-    if (!res?.ok || !data) return setMessage({kind:'warn',text:'Unable to check GitHub. Please retry.'});
-    if (data?.found) {
-      setMessage({ kind: 'ok', text: 'GitHub App connected successfully.' });
-      await loadUserAndRepos(true).catch(()=>setMessage({kind:'warn',text:'Unable to refresh repositories.'}));
-    } else {
-      setMessage({ kind: 'warn', text: 'GitHub App installation not found yet. Install it first and retry.' });
+    setCheckingSetup(true);
+    try {
+      const res = await fetch('/api/github/discover-installation', { method:'POST', credentials: 'include' }).catch(()=>null);
+      const data = await res?.json().catch(()=>null);
+      if (!res?.ok || !data) return setMessage({kind:'warn',text:'Unable to check GitHub. Please retry.'});
+      if (data?.found) {
+        setDismissedSetupModal(true);
+        setMessage({ kind: 'ok', text: 'GitHub App connected! Now click Enable PRIX on any repository below.' });
+        await loadUserAndRepos(true).catch(()=>setMessage({kind:'warn',text:'Unable to refresh repositories.'}));
+      } else {
+        setMessage({ kind: 'warn', text: 'GitHub App installation not found yet. Install it first and retry.' });
+      }
+    } finally {
+      setCheckingSetup(false);
     }
   };
 
@@ -296,6 +304,7 @@ function DashboardInner() {
   const hasInstall = Boolean(user.githubInstallationId && user.installationStatus === 'connected');
   const activeInstalledRepos = repos.filter((r) => user.selectedRepos.includes(r.full_name) && r.appInstalled !== false);
   const showOnboarding = !hasInstall || user.selectedRepos.length === 0 || params.get('pending_install') === 'true';
+  const showSetupModal = !hasInstall && !dismissedSetupModal && !installModalRepo;
 
   return (
     <div className="wrap">
@@ -578,6 +587,70 @@ function DashboardInner() {
         )}
           </div>
         </>
+      )}
+
+      {showSetupModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="setup-app-modal-title"
+          onClick={() => setDismissedSetupModal(true)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            background: 'rgba(18, 12, 24, 0.55)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <div
+            className="app-card app-card-accent"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 480, width: '100%', boxShadow: '0 24px 64px rgba(0, 0, 0, 0.28)' }}
+          >
+            <div className="app-stat-label" style={{ marginBottom: 6 }}>
+              Step 1 of 2 · Connect GitHub App
+            </div>
+            <h2
+              id="setup-app-modal-title"
+              style={{ margin: '0 0 8px', fontFamily: 'Bricolage, sans-serif', color: 'var(--ink)', fontSize: '1.35rem' }}
+            >
+              Install &amp; mount <em>PRIX</em> on GitHub
+            </h2>
+            <p className="app-subtitle" style={{ margin: '0 0 16px', fontSize: 14 }}>
+              Install the PRIX GitHub App on your account and choose which repositories it can access.
+              When you return to this tab, PRIX connects automatically.
+            </p>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="button outline small"
+                onClick={() => setDismissedSetupModal(true)}
+              >
+                Skip for now
+              </button>
+              <button
+                type="button"
+                className="button outline small"
+                disabled={checkingSetup}
+                onClick={checkInstallation}
+              >
+                {checkingSetup ? 'Checking…' : "I've installed it — Mount now"}
+              </button>
+              <a
+                className="button primary small"
+                href={installUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Install GitHub App
+              </a>
+            </div>
+          </div>
+        </div>
       )}
 
       {installModalRepo && (
