@@ -184,3 +184,38 @@ it('preserves allowlisted 409 messages on affiliate/claim while scrubbing unknow
   assert.equal(scrubbedRes.status, 409);
   assert.doesNotMatch(JSON.stringify(await scrubbedRes.json()), /sql secret/i);
 });
+it('preserves safe repo restriction codes and messages on select-repo and intelligence routes only', async () => {
+  const selectRepoHandler = proxy(async () =>
+    Response.json({ code: 'private_repo_restricted', error: 'internal stack' }, { status: 403 }),
+  );
+  const privRes = await selectRepoHandler('github/select-repo', 'POST', { origin: site });
+  assert.equal(privRes.status, 403);
+  const privBody = await privRes.json();
+  assert.equal(privBody.code, 'private_repo_restricted');
+  assert.match(privBody.error, /Private repositories require Pro/i);
+  assert.doesNotMatch(privBody.error, /internal stack/i);
+
+  const intelRes = await selectRepoHandler('intelligence/audits', 'POST', { origin: site });
+  assert.equal(intelRes.status, 403);
+  assert.equal((await intelRes.json()).code, 'private_repo_restricted');
+
+  const unrelatedRes = await selectRepoHandler('auth/user', 'GET');
+  assert.equal(unrelatedRes.status, 403);
+  const unrelatedBody = await unrelatedRes.json();
+  assert.equal(unrelatedBody.code, undefined);
+  assert.doesNotMatch(unrelatedBody.error, /Private repositories/i);
+
+  const limitHandler = proxy(async () =>
+    Response.json({ code: 'repo_limit_reached', error: 'internal detail' }, { status: 403 }),
+  );
+  const limitRes = await limitHandler('github/select-repo', 'POST', { origin: site });
+  assert.equal(limitRes.status, 403);
+  const limitBody = await limitRes.json();
+  assert.equal(limitBody.code, 'repo_limit_reached');
+  assert.match(limitBody.error, /up to 5 active repositories/i);
+  assert.doesNotMatch(limitBody.error, /internal detail/i);
+
+  const intelLimitRes = await limitHandler('intelligence/audits', 'POST', { origin: site });
+  assert.equal(intelLimitRes.status, 403);
+  assert.equal((await intelLimitRes.json()).code, undefined);
+});

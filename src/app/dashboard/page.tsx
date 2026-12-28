@@ -78,6 +78,11 @@ function DashboardInner() {
     `https://github.com/apps/${process.env.NEXT_PUBLIC_GITHUB_APP_NAME || 'prix-ai-automation'}/installations/new`
   );
   const [installModalRepo, setInstallModalRepo] = useState<RepoItem | null>(null);
+  const [restrictionModal, setRestrictionModal] = useState<{
+    kind: 'private_repo' | 'repo_limit';
+    repoName: string;
+    message: string;
+  } | null>(null);
   const [recheckingModal, setRecheckingModal] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
   const [dismissedSetupModal, setDismissedSetupModal] = useState(false);
@@ -236,6 +241,26 @@ function DashboardInner() {
           if (data?.installUrl) setInstallUrl(data.installUrl);
           setModalError(null);
           setInstallModalRepo(repo);
+          return;
+        }
+        if (data?.code === 'private_repo_restricted') {
+          setRestrictionModal({
+            kind: 'private_repo',
+            repoName: repo.full_name,
+            message:
+              data?.error ||
+              'Private repositories require Pro or higher. Upgrade to unlock PRIX on private repos.',
+          });
+          return;
+        }
+        if (data?.code === 'repo_limit_reached') {
+          setRestrictionModal({
+            kind: 'repo_limit',
+            repoName: repo.full_name,
+            message:
+              data?.error ||
+              `Free plan supports up to ${FREE_MAX_REPOS} active repositories. Disable one or upgrade for unlimited repositories.`,
+          });
           return;
         }
         setMessage({ kind: 'warn', text: data?.error || 'Could not update repository.' });
@@ -604,6 +629,9 @@ function DashboardInner() {
                           <p className={styles.repoName}>{repo.full_name}</p>
                           <p className={styles.repoMeta}>
                             <span>{repo.private ? 'Private' : 'Public'}</span>
+                            {repo.private && (user.plan === 'free' || user.plan === 'starter') && !selected && (
+                              <span className={styles.repoWarning}>Pro required</span>
+                            )}
                             {inactive && <span>Saved, inactive on Free</span>}
                             {missingApp && <span className={styles.repoWarning}>App not installed</span>}
                             {selected && !inactive && !missingApp && <span className={styles.repoEnabled}>Enabled</span>}
@@ -673,6 +701,70 @@ function DashboardInner() {
               {recheckingModal ? 'Checking…' : 'Recheck access'}
             </button>
             <button type="button" className={styles.textAction} onClick={() => setInstallModalRepo(null)}>Cancel</button>
+          </div>
+        </DashboardDialog>
+      )}
+
+      {restrictionModal && (
+        <DashboardDialog titleId="restriction-modal-title" onClose={() => setRestrictionModal(null)}>
+          <svg className={`icon ${styles.dialogIcon}`} aria-hidden="true">
+            <use href={restrictionModal.kind === 'private_repo' ? '#q-secure' : '#alert'} />
+          </svg>
+          <h2 id="restriction-modal-title">
+            {restrictionModal.kind === 'private_repo'
+              ? 'Private repository requires Pro'
+              : 'Repository limit reached'}
+          </h2>
+          {restrictionModal.kind === 'private_repo' ? (
+            <p>
+              <strong>{restrictionModal.repoName}</strong> is a private repository. Your current{' '}
+              <strong>{meta.name}</strong> plan only covers public repositories — upgrade to{' '}
+              <strong>Pro</strong> or higher to enable PRIX on private repos.
+            </p>
+          ) : (
+            <p>
+              Your <strong>{meta.name}</strong> plan supports up to {FREE_MAX_REPOS} active
+              repositories. Disable an existing repository or upgrade your plan to enable{' '}
+              <strong>{restrictionModal.repoName}</strong>.
+            </p>
+          )}
+          <div className={styles.dialogActions}>
+            {restrictionModal.kind === 'private_repo' ? (
+              <>
+                <Link
+                  className={styles.primary}
+                  href={
+                    user.plan === 'starter' &&
+                    (user.subscriptionProvider === 'razorpay' || user.subscriptionProvider === 'paypal') &&
+                    user.subscriptionStatus === 'active'
+                      ? '/checkout?plan=pro&upgrade=true'
+                      : '/checkout?plan=pro'
+                  }
+                  onClick={() => setRestrictionModal(null)}
+                >
+                  Upgrade to Pro
+                </Link>
+                <Link className={styles.secondary} href="/pricing" onClick={() => setRestrictionModal(null)}>
+                  Compare plans
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link className={styles.primary} href="/pricing" onClick={() => setRestrictionModal(null)}>
+                  Upgrade plan
+                </Link>
+                <Link
+                  className={styles.secondary}
+                  href="/dashboard/settings/billing"
+                  onClick={() => setRestrictionModal(null)}
+                >
+                  Manage billing
+                </Link>
+              </>
+            )}
+            <button type="button" className={styles.textAction} onClick={() => setRestrictionModal(null)}>
+              Close
+            </button>
           </div>
         </DashboardDialog>
       )}

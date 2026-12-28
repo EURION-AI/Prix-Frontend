@@ -12,7 +12,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { mapCountryToRegion } from '@/lib/pricing';
+import { FREE_MAX_REPOS, mapCountryToRegion } from '@/lib/pricing';
 import { isAllowedProxyPath } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
@@ -153,22 +153,39 @@ async function handleProxy(
         ['409:checkout_region_changed', 'Your billing region changed. Go back to Pricing and select your plan again.'],
         ['503:checkout_unavailable', 'Razorpay checkout is temporarily unavailable. Please try again later.'],
       ]);
+      const routeKey = path.join('/');
+      const safeRestrictionErrors = new Map([
+        ['403:private_repo_restricted', 'Private repositories require Pro or higher. Upgrade to unlock PRIX on private repos.'],
+        ['403:repo_limit_reached', `Free plan supports up to ${FREE_MAX_REPOS} active repositories. Disable one or upgrade for unlimited repositories.`],
+      ]);
+      const restrictionCode =
+        typeof json?.code === 'string' &&
+        ((routeKey === 'github/select-repo' &&
+          (json.code === 'private_repo_restricted' || json.code === 'repo_limit_reached')) ||
+          (routeKey.startsWith('intelligence/') && json.code === 'private_repo_restricted')) &&
+        safeRestrictionErrors.has(`${upstream.status}:${json.code}`)
+          ? json.code
+          : undefined;
+      const safeRestrictionError = restrictionCode
+        ? safeRestrictionErrors.get(`${upstream.status}:${restrictionCode}`)
+        : undefined;
       const safeCheckoutError =
         typeof json?.code === 'string' &&
-        ['razorpay/checkout', 'paypal/checkout', 'subscription/upgrade'].includes(path.join('/'))
+        ['razorpay/checkout', 'paypal/checkout', 'subscription/upgrade'].includes(routeKey)
           ? checkoutErrors.get(`${upstream.status}:${json.code}`)
           : undefined;
       resHeaders.set('content-type', 'application/json');
       return new NextResponse(
         JSON.stringify({
           error:
-            safeCheckoutError ?? safeAffiliateError ?? (upstream.status === 401
+            safeCheckoutError ?? safeAffiliateError ?? safeRestrictionError ?? (upstream.status === 401
               ? 'Please sign in again.'
               : upstream.status === 409
                 ? 'Request conflicts with current state. Refresh and retry.'
                 : 'Request failed. Please retry.'),
           requestId: id,
           ...(install ? { code: json.code, installUrl: json.installUrl } : {}),
+          ...(restrictionCode ? { code: restrictionCode } : {}),
         }),
         { status: upstream.status, headers: resHeaders },
       );
