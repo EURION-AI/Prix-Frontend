@@ -158,7 +158,7 @@ export const PLAN_META: Record<
 
 export const PLAN_LIMITS: Record<PlanTier, number> = {
   free: 15,
-  starter: 450,
+  starter: 400,
   pro: 1000,
   pro_plus: 1500,
   team: 3000,
