@@ -402,6 +402,7 @@ function DashboardInner() {
         <div className={styles.accountActions}>
           <nav className={`app-subnav ${styles.accountNav}`} aria-label="Dashboard sections">
             <Link href="/dashboard" aria-current="page">Workspace</Link>
+            <Link href="/dashboard/plan">Plan Guide</Link>
             <Link href="/dashboard/profile">Profile</Link>
             <Link href="/dashboard/settings/billing">Billing</Link>
             <Link href="/affiliate">Affiliate</Link>
@@ -481,11 +482,16 @@ function DashboardInner() {
         <div className={styles.usage}>
           <div className={styles.planHead}>
             <h2>{meta.name} plan</h2>
-            <p>
-              {user.planExpiresAt
-                ? `${user.subscriptionId && user.subscriptionStatus === 'active' && !user.cancelAtPeriodEnd ? 'Renews' : 'Expires'} ${new Date(user.planExpiresAt).toLocaleDateString()}`
-                : 'Monthly cycle'}
-            </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <p>
+                {user.planExpiresAt
+                  ? `${user.subscriptionId && user.subscriptionStatus === 'active' && !user.cancelAtPeriodEnd ? 'Renews' : 'Expires'} ${new Date(user.planExpiresAt).toLocaleDateString()}`
+                  : 'Monthly cycle'}
+              </p>
+              <Link className="button outline small" href="/dashboard/plan">
+                Know more about your plan
+              </Link>
+            </div>
           </div>
           <UsageMeter user={user} compact />
         </div>

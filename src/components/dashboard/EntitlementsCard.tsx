@@ -130,6 +130,9 @@ export function EntitlementsCard() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <Link className="button outline small" href="/dashboard/plan">
+            Features &amp; commands ↗
+          </Link>
           {canUpgrade && (
             <Link className="button primary small" href="/checkout?plan=pro">
               Upgrade to Pro
