@@ -159,11 +159,15 @@ async function handleProxy(
           ? json.error
           : null;
       const checkoutErrors = new Map([
-        ['409:checkout_conflict', 'A subscription or payment attempt is already open. Check Billing before starting another checkout.'],
+        ['409:checkout_conflict', 'You already have an active subscription or open checkout. Open Billing to upgrade or manage your current plan.'],
         ['409:checkout_pending', 'A previous checkout is still pending. If you already paid, check Billing before trying again.'],
         ['503:checkout_pending', 'We couldn’t confirm whether checkout started. If you already paid, check Billing before trying again.'],
         ['409:checkout_expired', 'Your previous checkout expired. You can start a new checkout.'],
         ['409:checkout_region_changed', 'Your billing region changed. Go back to Pricing and select your plan again.'],
+        ['409:upgrade_provider_mismatch', 'Upgrades must use your current subscription payment provider.'],
+        ['403:paypal_region_unavailable', 'PayPal upgrades are unavailable in your region. Manage your current subscription in Billing.'],
+        ['403:upgrade_ineligible', 'This plan transition is not available as a one-time upgrade. Manage your plan in Billing.'],
+        ['503:upgrade_unavailable', 'Could not start the upgrade checkout right now. Please try again.'],
         ['503:checkout_unavailable', 'Razorpay checkout is temporarily unavailable. Please try again later.'],
       ]);
       const routeKey = path.join('/');
