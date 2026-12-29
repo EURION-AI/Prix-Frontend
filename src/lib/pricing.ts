@@ -164,6 +164,52 @@ export const PLAN_LIMITS: Record<PlanTier, number> = {
   team: 3000,
 };
 
+export const PLAN_RANK: Record<PlanTier, number> = {
+  free: 0,
+  starter: 1,
+  pro: 2,
+  pro_plus: 3,
+  team: 4,
+};
+
+export function isValidPaidPlan(plan: string | null | undefined): plan is PaidPlan {
+  return plan === 'starter' || plan === 'pro' || plan === 'pro_plus' || plan === 'team';
+}
+
+export function isValidUpgradePair(from: string | null | undefined, to: string | null | undefined): boolean {
+  if (!isValidPaidPlan(from) || !isValidPaidPlan(to)) return false;
+  return PLAN_RANK[to] > PLAN_RANK[from];
+}
+
+export function formatMinorAmount(amount: number, currency: string, symbol: string): string {
+  if (currency === 'JPY') {
+    return `${symbol}${Math.round(amount).toLocaleString('en-US')}`;
+  }
+  const major = amount / 100;
+  const formatted =
+    currency === 'SEK' || currency === 'NOK' || currency === 'DKK' || currency === 'HKD' || currency === 'MXN'
+      ? Math.round(major).toLocaleString('en-US')
+      : major.toLocaleString('en-US', { minimumFractionDigits: currency === 'INR' && Number.isInteger(major) ? 0 : 2, maximumFractionDigits: 2 });
+  return `${symbol}${formatted}`;
+}
+
+export function getUpgradePriceInfo(
+  from: string | null | undefined,
+  to: string | null | undefined,
+  region: Region,
+): { amount: number; currency: string; display: string } | null {
+  if (!isValidPaidPlan(from) || !isValidPaidPlan(to) || !isValidUpgradePair(from, to)) return null;
+  const target = PRICING[region][to];
+  const source = PRICING[region][from];
+  const amount = target.price - source.price;
+  if (!Number.isSafeInteger(amount) || amount <= 0) return null;
+  return {
+    amount,
+    currency: target.currency,
+    display: formatMinorAmount(amount, target.currency, target.symbol),
+  };
+}
+
 export const FREE_MAX_REPOS = 5;
 
 export const UPGRADE_PRICE: Record<Region, string> = {
