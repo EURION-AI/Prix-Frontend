@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { apiPost, type DocsProposal, type NoticeFn, type RepoPayload, type RunActionFn } from './types';
 
 export function DocsPanel({
@@ -23,6 +23,16 @@ export function DocsPanel({
   onRefresh: () => Promise<void>;
 }) {
   const [docsKind, setDocsKind] = useState<'gaps' | 'readme' | 'api' | 'architecture' | 'changelog'>('gaps');
+
+  useEffect(() => {
+    if (!previewDoc && docsProposals.length > 0) {
+      const latest = docsProposals[0];
+      setPreviewDoc(latest);
+      if (['gaps', 'readme', 'api', 'architecture', 'changelog'].includes(latest.kind)) {
+        setDocsKind(latest.kind as any);
+      }
+    }
+  }, [docsProposals, previewDoc, setPreviewDoc]);
 
   return (
     <div>
