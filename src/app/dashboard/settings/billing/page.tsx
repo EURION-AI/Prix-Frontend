@@ -4,7 +4,17 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
-import { PLAN_META, PRICING, UPGRADE_PRICE, fetchDetectedRegion, getUserRegion, type PaidPlan, type PlanTier, type Region } from '@/lib/pricing';
+import {
+  PLAN_META,
+  PLAN_RANK,
+  PRICING,
+  fetchDetectedRegion,
+  getUpgradePriceInfo,
+  getUserRegion,
+  isValidUpgradePair,
+  type PaidPlan,
+  type Region,
+} from '@/lib/pricing';
 
 import {useAuth,type AuthUser} from '@/components/providers/AuthProvider';
 type UserBilling=AuthUser;
@@ -283,17 +293,15 @@ export default function BillingSettingsPage() {
           )}
         </div>
 
-        {user.plan === 'starter' && hasManagedProvider && status==='active' && (
+        {hasManagedProvider && status === 'active' && isPeriodActive && user.plan !== 'team' && (
           <div className="app-banner">
             <div>
-              <strong>One-time Starter → Pro Upgrade ({UPGRADE_PRICE[region]})</strong>
+              <strong>Mid-cycle upgrades available</strong>
               <div style={{ fontSize: 13, color: 'var(--soft)' }}>
-                Pro access lasts until the current period ends. Starter renews on your existing schedule.
+                Upgrade to any higher tier below by paying only the difference. Your subscription renews as{' '}
+                {PLAN_META[user.renewalPlan || user.plan].name} on your existing schedule.
               </div>
             </div>
-            <Link className="button primary small" href={`/checkout?plan=pro&upgrade=true&region=${region}`}>
-              Upgrade to Pro
-            </Link>
           </div>
         )}
 
@@ -301,21 +309,42 @@ export default function BillingSettingsPage() {
           {(['starter', 'pro', 'pro_plus', 'team'] as PaidPlan[]).map((p) => {
             const pMeta = PLAN_META[p];
             const isCurrent = user.plan === p && !user.cancelAtPeriodEnd && status !== 'cancelled' && status !== 'expired';
+            const canUpgrade =
+              hasManagedProvider && status === 'active' && isPeriodActive && isValidUpgradePair(user.plan, p);
+            const upgradeInfo = canUpgrade ? getUpgradePriceInfo(user.plan, p, region) : null;
+            const isLowerTier = isBlockingSub && PLAN_RANK[p] < PLAN_RANK[user.plan];
             return (
               <div key={p} className="app-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <strong style={{ fontSize: '1.15rem', color: 'var(--ink)' }}>{pMeta.name}</strong>
+                  {canUpgrade && upgradeInfo && (
+                    <span className="app-badge app-badge-volt">+{upgradeInfo.display} now</span>
+                  )}
                 </div>
                 <div className="app-stat-value">{r[p].display}<span style={{ fontSize: 14, color: 'var(--muted)' }}>/mo</span></div>
                 <p className="app-stat-meta" style={{ marginBottom: 16 }}>{pMeta.tagline}</p>
                 {isCurrent ? (
                   <span className="app-badge app-badge-green">Current plan</span>
+                ) : canUpgrade && upgradeInfo ? (
+                  provider === 'paypal' && region === 'IN' ? (
+                    <span className="app-badge" title="PayPal upgrades are unavailable in India">
+                      PayPal unavailable in IN
+                    </span>
+                  ) : (
+                    <Link className="button primary small" href={`/checkout?plan=${p}&upgrade=true`}>
+                      Upgrade to {pMeta.name} · {upgradeInfo.display}
+                    </Link>
+                  )
                 ) : isBlockingSub ? (
                   <span className="app-badge" title="Cancel your current subscription first to prevent double billing">
-                    {user.cancelAtPeriodEnd?'Available after this period':'Cancel current plan to switch'}
+                    {user.cancelAtPeriodEnd
+                      ? 'Available after this period'
+                      : isLowerTier
+                        ? 'Cancel current plan to downgrade'
+                        : 'Cancel current plan to switch'}
                   </span>
                 ) : (
-                  <Link className="button dark small" href={`/checkout?plan=${p}&region=${region}`}>
+                  <Link className="button dark small" href={`/checkout?plan=${p}`}>
                     Choose {pMeta.name}
                   </Link>
                 )}
