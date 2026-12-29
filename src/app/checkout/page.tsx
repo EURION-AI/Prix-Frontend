@@ -6,14 +6,17 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
 import {
   PLAN_META,
+  PLAN_RANK,
   PRICING,
-  UPGRADE_PRICE,
   fetchDetectedRegion,
+  getUpgradePriceInfo,
   getUserRegion,
+  isValidUpgradePair,
   type PaidPlan,
+  type PlanTier,
   type Region,
 } from '@/lib/pricing';
-import { useAuth } from '@/components/providers/AuthProvider';
+import { useAuth, type AuthUser } from '@/components/providers/AuthProvider';
 declare global {
   interface Window {
     Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
@@ -37,12 +40,13 @@ function CheckoutInner() {
   const rawPlan = params.get('plan');
   const plan: PaidPlan =
     rawPlan === 'starter' || rawPlan === 'pro' || rawPlan === 'pro_plus' || rawPlan === 'team' ? rawPlan : 'pro';
-  const isUpgrade = params.get('upgrade') === 'true' && plan === 'pro';
-  const returnPath = `/checkout?plan=${encodeURIComponent(plan)}${isUpgrade ? '&upgrade=true' : ''}`;
+  const requestedUpgrade = params.get('upgrade') === 'true';
+  const returnPath = `/checkout?plan=${encodeURIComponent(plan)}${requestedUpgrade ? '&upgrade=true' : ''}`;
   const loginRedirectUrl = `/login?message=auth_required_purchase&next=${encodeURIComponent(returnPath)}`;
   const [region, setRegion] = useState<Region>('US');
   const [method, setMethod] = useState<'razorpay' | 'paypal'>('razorpay');
   const [authChecked, setAuthChecked] = useState(false);
+  const [profile, setProfile] = useState<AuthUser | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -74,12 +78,18 @@ function CheckoutInner() {
   useEffect(() => {
     let active = true;
     refresh(true)
-      .then((profile) => {
+      .then((loaded) => {
         if (!active) return;
-        if (!profile) return router.replace(loginRedirectUrl);
-        setProvider(profile.subscriptionProvider);
-        // Clear stale retry state automatically when webhook already upgraded the account.
-        if (profile.plan && profile.plan !== 'free' && !isUpgrade) {
+        if (!loaded) return router.replace(loginRedirectUrl);
+        setProfile(loaded);
+        setProvider(loaded.subscriptionProvider);
+        // Clear stale retry state automatically when webhook already settled the target plan.
+        const activeSub =
+          loaded.plan &&
+          loaded.plan !== 'free' &&
+          (loaded.subscriptionProvider === 'razorpay' || loaded.subscriptionProvider === 'paypal') &&
+          loaded.subscriptionStatus === 'active';
+        if (loaded.plan === plan || (loaded.plan && loaded.plan !== 'free' && !(activeSub && isValidUpgradePair(loaded.plan, plan)))) {
           try {
             sessionStorage.removeItem('prix.pending');
           } catch {}
@@ -93,7 +103,24 @@ function CheckoutInner() {
     return () => {
       active = false;
     };
-  }, [refresh, router, loginRedirectUrl]);
+  }, [refresh, router, loginRedirectUrl, plan]);
+
+  const userPlan: PlanTier = profile?.plan || 'free';
+  const subStatus = profile?.subscriptionStatus || (profile?.subscriptionId ? 'active' : 'none');
+  const hasManagedProvider = provider === 'razorpay' || provider === 'paypal';
+  const isPeriodActive =
+    Boolean(profile?.planExpiresAt) && new Date(profile!.planExpiresAt!).getTime() > Date.now();
+  const hasActiveManagedSub =
+    userPlan !== 'free' && hasManagedProvider && subStatus === 'active' && isPeriodActive;
+  const isUpgrade = hasActiveManagedSub && isValidUpgradePair(userPlan, plan);
+  const isAlreadyOnPlan = hasActiveManagedSub && userPlan === plan;
+  const isDowngrade = hasActiveManagedSub && PLAN_RANK[plan] < PLAN_RANK[userPlan];
+  const isBlockedBySub =
+    !isUpgrade &&
+    !isAlreadyOnPlan &&
+    !isDowngrade &&
+    ((Boolean(profile?.subscriptionId) && ['pending', 'active', 'paused', 'past_due'].includes(subStatus)) ||
+      (isPeriodActive && userPlan !== 'free'));
 
   useEffect(() => {
     if (isUpgrade && (provider === 'paypal' || provider === 'razorpay')) setMethod(provider);
@@ -113,9 +140,10 @@ function CheckoutInner() {
                 onClick={() => {
                   setError(null);
                   refresh(true)
-                    .then((profile) => {
-                      if (!profile) return router.replace(loginRedirectUrl);
-                      setProvider(profile.subscriptionProvider);
+                    .then((loaded) => {
+                      if (!loaded) return router.replace(loginRedirectUrl);
+                      setProfile(loaded);
+                      setProvider(loaded.subscriptionProvider);
                       setAuthChecked(true);
                     })
                     .catch(() => setError('Cannot load your profile. Reload to retry.'));
@@ -157,8 +185,20 @@ function CheckoutInner() {
   }
 
   const meta = PLAN_META[plan];
+  const currentMeta = PLAN_META[userPlan];
+  const renewalMeta = PLAN_META[profile?.renewalPlan || userPlan];
   const priceInfo = PRICING[region][plan];
-  const displayPrice = isUpgrade ? UPGRADE_PRICE[region] : priceInfo.display;
+  const upgradeInfo = isUpgrade ? getUpgradePriceInfo(userPlan, plan, region) : null;
+  const displayPrice = isUpgrade && upgradeInfo ? upgradeInfo.display : priceInfo.display;
+  const expiresLabel = profile?.planExpiresAt
+    ? new Date(profile.planExpiresAt).toLocaleDateString()
+    : null;
+  const payDisabled =
+    busy ||
+    isAlreadyOnPlan ||
+    isDowngrade ||
+    isBlockedBySub ||
+    (isUpgrade && (!upgradeInfo || provider !== method || (provider === 'paypal' && region === 'IN')));
 
   const retryPayment = async () => {
     setBusy(true);
@@ -235,7 +275,9 @@ function CheckoutInner() {
         subscription_id: data.subscriptionId,
         order_id: data.orderId,
         name: 'PRIX AI Auditor',
-        description: isUpgrade ? 'One-time Starter → Pro Upgrade' : `${meta.name} Plan`,
+        description: isUpgrade
+          ? `One-time ${currentMeta.name} → ${meta.name} Upgrade`
+          : `${meta.name} Plan`,
         theme: { color: '#d4f244' },
         handler: async (resp: Record<string, string>) => {
           const verifyEndpoint = isUpgrade ? '/api/razorpay/verify-upgrade' : '/api/razorpay/verify-payment';
@@ -323,7 +365,7 @@ function CheckoutInner() {
           <h1 className="app-title">
             {isUpgrade ? (
               <>
-                Upgrade to <em>Pro</em>
+                Upgrade to <em>{meta.name}</em>
               </>
             ) : (
               <>
@@ -331,14 +373,60 @@ function CheckoutInner() {
               </>
             )}
           </h1>
-          <p className="app-subtitle">{meta.tagline}</p>
+          <p className="app-subtitle">
+            {isUpgrade
+              ? `One-time mid-cycle upgrade from ${currentMeta.name} to ${meta.name}.`
+              : meta.tagline}
+          </p>
         </div>
         <Link className="button outline small" href="/pricing">
           ← Change plan
         </Link>
       </div>
+      {isAlreadyOnPlan && (
+        <div className="app-banner app-banner-ok" style={{ marginBottom: 16 }}>
+          <span>
+            You are already subscribed to <strong>{meta.name}</strong>
+            {expiresLabel ? ` (renews ${expiresLabel})` : ''}.{' '}
+            <Link href="/dashboard/settings/billing" style={{ textDecoration: 'underline' }}>
+              Manage in Billing
+            </Link>
+          </span>
+        </div>
+      )}
+      {isDowngrade && (
+        <div className="app-banner app-banner-warn" style={{ marginBottom: 16 }}>
+          <span>
+            You are currently on <strong>{currentMeta.name}</strong>. Cancel your current subscription in{' '}
+            <Link href="/dashboard/settings/billing" style={{ textDecoration: 'underline' }}>
+              Billing
+            </Link>{' '}
+            to switch to {meta.name} after this period ends.
+          </span>
+        </div>
+      )}
+      {isBlockedBySub && (
+        <div className="app-banner app-banner-warn" style={{ marginBottom: 16 }}>
+          <span>
+            Your account currently has a <strong>{currentMeta.name}</strong> plan ({subStatus.replace(/_/g, ' ')})
+            {expiresLabel ? ` through ${expiresLabel}` : ''}.{' '}
+            <Link href="/dashboard/settings/billing" style={{ textDecoration: 'underline' }}>
+              Open Billing
+            </Link>{' '}
+            to manage it before starting another checkout.
+          </span>
+        </div>
+      )}
       {isUpgrade && provider === 'paypal' && region === 'IN' && (
-        <p>PayPal upgrades are unavailable in this region. Manage your current subscription in Billing.</p>
+        <div className="app-banner app-banner-warn" style={{ marginBottom: 16 }}>
+          <span>
+            PayPal upgrades are unavailable in India. Manage your current subscription in{' '}
+            <Link href="/dashboard/settings/billing" style={{ textDecoration: 'underline' }}>
+              Billing
+            </Link>
+            .
+          </span>
+        </div>
       )}
       {pending && (
         <button className="button outline" disabled={busy} onClick={retryPayment}>
@@ -353,14 +441,14 @@ function CheckoutInner() {
 
       <div className="app-grid app-grid-2">
         <div className="app-card app-card-accent">
-          <div className="app-stat-label">Order Summary</div>
+          <div className="app-stat-label">{isUpgrade ? 'Upgrade Summary' : 'Order Summary'}</div>
           <div className="app-stat-value">
             {displayPrice}
             {!isUpgrade && <span style={{ fontSize: 15, color: 'var(--muted)' }}>/month</span>}
           </div>
           <p className="app-stat-meta" style={{ marginBottom: 18 }}>
             {isUpgrade
-              ? 'One-time Pro access until the current period ends. Your subscription renews as Starter.'
+              ? `One-time ${meta.name} access${expiresLabel ? ` until ${expiresLabel}` : ' until the current period ends'}. Your subscription renews as ${renewalMeta.name}.`
               : 'Monthly recurring subscription'}
           </p>
           <ul style={{ paddingLeft: 18, color: 'var(--soft)', lineHeight: 1.9, fontSize: 14 }}>
@@ -370,7 +458,7 @@ function CheckoutInner() {
                 : 'Public and private repository reviews'}
             </li>
             <li>{meta.prsCovered}</li>
-            <li>Pause, resume, or cancel anytime</li>
+            <li>{isUpgrade ? `Pay only the difference (${priceInfo.display} − ${PRICING[region][userPlan as PaidPlan].display})` : 'Pause, resume, or cancel anytime'}</li>
             <li>Server-side signature &amp; plan verification</li>
           </ul>
         </div>
@@ -406,12 +494,18 @@ function CheckoutInner() {
             type="button"
             className="button dark"
             style={{ width: '100%', justifyContent: 'center' }}
-            disabled={busy || (isUpgrade && (provider !== method || (provider === 'paypal' && region === 'IN')))}
+            disabled={payDisabled}
             onClick={method === 'razorpay' ? startRazorpay : startPayPal}
           >
             {busy
               ? 'Opening secure checkout…'
-              : `Pay ${displayPrice} with ${method === 'razorpay' ? 'Razorpay' : 'PayPal'}`}
+              : isAlreadyOnPlan
+                ? `Already on ${meta.name}`
+                : isDowngrade || isBlockedBySub
+                  ? 'Manage current plan in Billing'
+                  : isUpgrade
+                    ? `Upgrade to ${meta.name} for ${displayPrice} with ${method === 'razorpay' ? 'Razorpay' : 'PayPal'}`
+                    : `Pay ${displayPrice} with ${method === 'razorpay' ? 'Razorpay' : 'PayPal'}`}
           </button>
 
           <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 14, lineHeight: 1.5 }}>
