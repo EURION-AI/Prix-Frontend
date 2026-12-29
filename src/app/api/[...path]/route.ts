@@ -83,8 +83,16 @@ async function handleProxy(
   const publicOrigin = new URL(
     process.env.PRIX_PUBLIC_ORIGIN || process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin,
   ).origin;
+  const routePath = path.join('/');
+  const isVerificationCallback = routePath === 'verification/callback';
   const apiSecret = process.env.PRIX_API_SECRET;
-  if (apiSecret) {
+  if (isVerificationCallback) {
+    // Server-to-server GitHub Actions callback uses its own short-lived HMAC job token.
+    const incomingAuth = req.headers.get('authorization');
+    if (incomingAuth) {
+      headers.set('authorization', incomingAuth);
+    }
+  } else if (apiSecret) {
     headers.set('authorization', `Bearer ${apiSecret}`);
   }
   const country =
@@ -94,7 +102,12 @@ async function handleProxy(
         ? req.headers.get('cf-ipcountry')
         : null;
   headers.set('x-prix-region', mapCountryToRegion(country?.trim().toUpperCase() || 'US'));
-  if (req.method === 'POST' && !path.includes('webhook') && req.headers.get('origin') !== publicOrigin)
+  if (
+    req.method === 'POST' &&
+    !path.includes('webhook') &&
+    !isVerificationCallback &&
+    req.headers.get('origin') !== publicOrigin
+  )
     return NextResponse.json({ error: 'Invalid origin' }, { status: 403 });
   const method = req.method.toUpperCase();
   const hasBody = method !== 'GET' && method !== 'HEAD';

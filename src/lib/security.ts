@@ -13,6 +13,7 @@ const ALLOWED_PROXY_PREFIXES = [
   'github/repos',
   'github/config',
   'verification/jobs',
+  'verification/callback',
   'entitlements',
   'intelligence/index',
   'intelligence/audits',
