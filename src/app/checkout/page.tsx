@@ -78,6 +78,13 @@ function CheckoutInner() {
         if (!active) return;
         if (!profile) return router.replace(loginRedirectUrl);
         setProvider(profile.subscriptionProvider);
+        // Clear stale retry state automatically when webhook already upgraded the account.
+        if (profile.plan && profile.plan !== 'free' && !isUpgrade) {
+          try {
+            sessionStorage.removeItem('prix.pending');
+          } catch {}
+          setPending(false);
+        }
         setAuthChecked(true);
       })
       .catch(() => {
@@ -171,9 +178,20 @@ function CheckoutInner() {
         router.push(loginRedirectUrl);
         return;
       }
-      if (!res.ok || !(await res.json()).success) throw new Error();
+      const vData = await res.json().catch(() => ({}));
+      if (!res.ok || !vData?.success) {
+        const updated = await refresh(true).catch(() => null);
+        if (updated && updated.plan && updated.plan !== 'free' && !isUpgrade) {
+          sessionStorage.removeItem('prix.pending');
+          setPending(false);
+          router.push('/dashboard?refresh=true');
+          return;
+        }
+        throw new Error();
+      }
       await refresh(true);
       sessionStorage.removeItem('prix.pending');
+      setPending(false);
       router.push('/dashboard?refresh=true');
     } catch {
       setError('Could not confirm the last payment. Check Billing before paying again.');
@@ -232,14 +250,25 @@ function CheckoutInner() {
               credentials: 'include',
               body: JSON.stringify({ ...resp, plan, region }),
             });
-            if (verify.ok && (await verify.json()).success) {
+            const vData = await verify.json().catch(() => ({}));
+            if (verify.ok && vData?.success) {
               try {
                 sessionStorage.removeItem('prix.pending');
               } catch {}
+              setPending(false);
               await refresh(true);
               router.push('/dashboard?refresh=true');
             } else {
-              const vData = await verify.json().catch(() => ({}));
+              // Fall back to profile refresh in case the webhook already activated the plan.
+              const updated = await refresh(true).catch(() => null);
+              if (updated && updated.plan && updated.plan !== 'free' && !isUpgrade) {
+                try {
+                  sessionStorage.removeItem('prix.pending');
+                } catch {}
+                setPending(false);
+                router.push('/dashboard?refresh=true');
+                return;
+              }
               setError(vData?.error || 'Payment verification failed.');
               setBusy(false);
             }
