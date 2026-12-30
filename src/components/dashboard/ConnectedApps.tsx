@@ -36,6 +36,22 @@ export function ConnectedApps({ repos }: { repos: RepoChoice[] }) {
   const [schemaLabel, setSchemaLabel] = useState('');
   const [schemaProvider, setSchemaProvider] = useState<'supabase' | 'postgres' | 'prisma' | 'drizzle' | 'mysql'>('supabase');
   const [impactTargets, setImpactTargets] = useState('');
+  const [sqlFileLabel, setSqlFileLabel] = useState('supabase/migrations/001_review.sql');
+  const [sqlText, setSqlText] = useState('');
+  const [sqlResult, setSqlResult] = useState<{
+    provider: string;
+    tablesCreated: string[];
+    findings: Array<{
+      severity: string;
+      classification: string;
+      category: string;
+      filePath: string;
+      line: number;
+      title: string;
+      evidence: string;
+      recommendation: string;
+    }>;
+  } | null>(null);
   const [analysisOutput, setAnalysisOutput] = useState<{ label: string; payload: unknown } | null>(null);
   const activeRepo = repos.find((r) => r.id === selectedRepoId) ?? repos[0] ?? null;
   const activeRepoId = activeRepo?.id ?? 0;
@@ -263,6 +279,89 @@ export function ConnectedApps({ repos }: { repos: RepoChoice[] }) {
               </pre>
             </details>
           )}
+
+          <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid #8883' }}>
+            <h3 style={{ margin: '0 0 4px', fontSize: 15 }}>DB-Aware SQL Migration Review</h3>
+            <p className="app-stat-meta" style={{ margin: '0 0 8px' }}>
+              Paste a SQL migration to check for missing RLS, destructive drops, <code>SECURITY DEFINER</code> risks, and constraint gaps (never executes SQL).
+            </p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+              <input
+                className="app-input"
+                style={{ flex: '1 1 220px', maxWidth: 320 }}
+                placeholder="Migration path (e.g. supabase/migrations/001.sql)"
+                aria-label="Migration file path"
+                value={sqlFileLabel}
+                onChange={(e) => setSqlFileLabel(e.target.value)}
+              />
+              <select
+                className="app-select"
+                style={{ width: 'auto' }}
+                aria-label="SQL provider"
+                value={schemaProvider}
+                onChange={(e) => setSchemaProvider(e.target.value as any)}
+              >
+                <option value="supabase">Supabase</option>
+                <option value="postgres">PostgreSQL</option>
+                <option value="prisma">Prisma</option>
+                <option value="drizzle">Drizzle</option>
+                <option value="mysql">MySQL</option>
+              </select>
+              <button
+                type="button"
+                className="button primary small"
+                disabled={!sqlText.trim() || Boolean(busy)}
+                onClick={() => void run('db-review', async () => {
+                  const res = await callConnected('connected/analyze', {
+                    action: 'db-review',
+                    repo: activeRepo.full_name,
+                    repositoryId: activeRepo.id,
+                    provider: schemaProvider,
+                    migrations: [{ filePath: sqlFileLabel.trim() || 'migration.sql', sql: sqlText }],
+                  });
+                  setSqlResult(res.result || null);
+                })}
+              >
+                {busy === 'db-review' ? 'Reviewing…' : 'Review SQL Migration'}
+              </button>
+            </div>
+            <textarea
+              className="app-input"
+              rows={5}
+              style={{ width: '100%', fontFamily: 'var(--mono)', fontSize: 12, resize: 'vertical' }}
+              placeholder={'CREATE TABLE public.orders (\n  id uuid PRIMARY KEY,\n  user_id uuid NOT NULL\n);'}
+              aria-label="SQL migration content"
+              value={sqlText}
+              onChange={(e) => setSqlText(e.target.value)}
+            />
+            {sqlResult && (
+              <div style={{ marginTop: 10, display: 'grid', gap: 8 }}>
+                <div className="app-stat-meta">
+                  Provider: <strong>{sqlResult.provider}</strong> · Tables detected:{' '}
+                  <strong>{sqlResult.tablesCreated.length ? sqlResult.tablesCreated.join(', ') : 'none'}</strong> · Findings:{' '}
+                  <strong>{sqlResult.findings.length}</strong>
+                </div>
+                {sqlResult.findings.length === 0 ? (
+                  <div className="app-banner app-banner-ok"><span>No SQL migration risks detected.</span></div>
+                ) : (
+                  sqlResult.findings.map((f, idx) => (
+                    <div key={`${f.filePath}:${f.line}:${idx}`} style={{ padding: 10, borderRadius: 8, border: '1px solid #8883', background: 'rgba(120,120,140,0.05)' }}>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}>
+                        <span className={`app-badge ${f.severity === 'high' || f.severity === 'critical' ? 'app-badge-volt' : ''}`}>
+                          {f.severity.toUpperCase()}
+                        </span>
+                        <span className="app-badge">{f.category}</span>
+                        <strong>{f.title}</strong>
+                        <span className="app-stat-meta">{f.filePath}:{f.line}</span>
+                      </div>
+                      <div style={{ fontFamily: 'var(--mono)', fontSize: 12, marginBottom: 4, opacity: 0.85 }}>{f.evidence}</div>
+                      <div className="app-stat-meta">{f.recommendation}</div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </section>
