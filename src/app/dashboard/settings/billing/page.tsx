@@ -36,7 +36,7 @@ export default function BillingSettingsPage() {
   const router = useRouter();
   const [user, setUser] = useState<UserBilling | null>(null);
   const [region, setRegion] = useState<Region>('US');
-  const [busyAction, setBusyAction] = useState<'pause' | 'resume' | 'cancel' | null>(null);
+  const [busyAction, setBusyAction] = useState<'pause' | 'resume' | 'cancel' | 'retry-switch' | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
 
@@ -105,6 +105,41 @@ export default function BillingSettingsPage() {
       await load();
     } catch {
       setNotice({ kind: 'warn', text: `Network error while trying to ${action} subscription.` });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const retryRenewalSwitch = async () => {
+    if (busyAction) return;
+    setBusyAction('retry-switch');
+    setNotice(null);
+    try {
+      const res = await fetch('/api/subscription/retry-renewal-switch', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setNotice({ kind: 'warn', text: data?.error || 'Could not schedule renewal switch.' });
+        return;
+      }
+      const st = data?.renewalSwitch?.status;
+      setNotice({
+        kind: st === 'scheduled' ? 'ok' : 'warn',
+        text:
+          st === 'scheduled'
+            ? 'Next billing cycle updated to your upgraded plan (single full charge on renewal).'
+            : st === 'approval_required'
+              ? 'Please approve your upgraded renewal plan on PayPal using the button below.'
+              : st === 'manual_required'
+                ? 'Automatic mandate edits are unsupported for this payment method. Your old plan ends at cycle end so you are never double-charged.'
+                : 'Renewal switch is still pending. Please retry shortly.',
+      });
+      await load();
+    } catch {
+      setNotice({ kind: 'warn', text: 'Network error while updating renewal plan.' });
     } finally {
       setBusyAction(null);
     }
@@ -216,6 +251,61 @@ export default function BillingSettingsPage() {
           </div>
         )}
 
+        {user.renewalSwitchStatus === 'scheduled' && user.renewalSwitchPlan && (
+          <div className="app-banner app-banner-ok" style={{ marginBottom: 16 }}>
+            <span>
+              Next cycle automatically renews as <strong>{PLAN_META[user.renewalSwitchPlan].name}</strong> (one single charge of{' '}
+              <strong>{r[user.renewalSwitchPlan as PaidPlan]?.display}</strong>
+              {expiresLabel ? ` on ${expiresLabel}` : ''} — never double-charged).
+            </span>
+          </div>
+        )}
+
+        {user.renewalSwitchStatus === 'approval_required' && user.renewalSwitchPlan && user.renewalApprovalUrl && (
+          <div className="app-banner app-banner-warn" style={{ marginBottom: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, width: '100%' }}>
+              <span>
+                You&apos;re upgraded to <strong>{PLAN_META[user.renewalSwitchPlan].name}</strong> for this cycle. Approve your updated{' '}
+                {PLAN_META[user.renewalSwitchPlan].name} renewal on PayPal so next month bills once at the full plan price.
+              </span>
+              <a className="button primary small" href={user.renewalApprovalUrl} target="_blank" rel="noopener noreferrer">
+                Approve {PLAN_META[user.renewalSwitchPlan].name} on PayPal
+              </a>
+            </div>
+          </div>
+        )}
+
+        {user.renewalSwitchStatus === 'pending_retry' && user.renewalSwitchPlan && (
+          <div className="app-banner app-banner-warn" style={{ marginBottom: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, width: '100%' }}>
+              <span>
+                Your <strong>{PLAN_META[user.renewalSwitchPlan].name}</strong> upgrade is active now, and we&apos;re waiting to confirm next cycle&apos;s billing switch.
+              </span>
+              <button
+                type="button"
+                className="button primary small"
+                disabled={busyAction !== null}
+                onClick={retryRenewalSwitch}
+              >
+                {busyAction === 'retry-switch' ? 'Updating…' : 'Retry renewal switch'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {user.renewalSwitchStatus === 'manual_required' && user.renewalSwitchPlan && (
+          <div className="app-banner app-banner-warn" style={{ marginBottom: 16 }}>
+            <span>
+              You&apos;re upgraded to <strong>{PLAN_META[user.renewalSwitchPlan].name}</strong> for this cycle. Because{' '}
+              {user.renewalSwitchError === 'upi_mandate_fixed_amount'
+                ? 'UPI Autopay mandates have a fixed authorized amount'
+                : 'this subscription cannot be revised in-place'}
+              , your old recurring mandate is set to end{expiresLabel ? ` on ${expiresLabel}` : ''} so you will{' '}
+              <strong>never</strong> be double-charged. Re-authorize <strong>{PLAN_META[user.renewalSwitchPlan].name}</strong> after this cycle ends to continue automatically.
+            </span>
+          </div>
+        )}
+
         <div className="app-card app-card-accent" style={{ marginBottom: 24 }}>
           <div className="app-stat-label">Active Subscription</div>
           <div className="app-stat-value" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
@@ -298,8 +388,8 @@ export default function BillingSettingsPage() {
             <div>
               <strong>Mid-cycle upgrades available</strong>
               <div style={{ fontSize: 13, color: 'var(--soft)' }}>
-                Upgrade to any higher tier below by paying only the difference. Your subscription renews as{' '}
-                {PLAN_META[user.renewalPlan || user.plan].name} on your existing schedule.
+                Upgrade to any higher tier below by paying only the difference today. Next cycle bills{' '}
+                <strong>once</strong> for the full upgraded plan total (never charged twice).
               </div>
             </div>
           </div>

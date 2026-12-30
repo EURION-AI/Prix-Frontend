@@ -42,6 +42,7 @@ const ALLOWED_PROXY_PREFIXES = [
   'paypal/cancel-subscription',
   'paypal/webhook',
   'subscription/upgrade',
+  'subscription/retry-renewal-switch',
   'affiliate/click',
   'affiliate/stats',
   'affiliate/claim',

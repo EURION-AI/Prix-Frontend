@@ -25,6 +25,10 @@ export interface AuthUser {
   prsReviewed: number;
   subscriptionId: string | null;
   renewalPlan: PlanTier | null;
+  renewalSwitchStatus?: 'scheduled' | 'approval_required' | 'pending_retry' | 'manual_required' | null;
+  renewalSwitchPlan?: PlanTier | null;
+  renewalSwitchError?: string | null;
+  renewalApprovalUrl?: string | null;
   subscriptionProvider: string | null;
   queuedPlan: string | null;
   planStartedAt: string | null;
