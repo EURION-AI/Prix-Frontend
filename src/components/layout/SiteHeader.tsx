@@ -37,10 +37,9 @@ export function SiteHeader({ subpage = false }: { subpage?: boolean } = {}) {
       if (runner) runner.style.opacity = '0';
       return;
     }
-    const navRect = nav.getBoundingClientRect();
-    const elRect = el.getBoundingClientRect();
-    runner.style.width = `${elRect.width}px`;
-    runner.style.transform = `translate3d(${elRect.left - navRect.left}px, 0, 0)`;
+    runner.style.width = `${el.offsetWidth}px`;
+    runner.style.height = `${el.offsetHeight}px`;
+    runner.style.transform = `translate3d(${el.offsetLeft}px, ${el.offsetTop}px, 0)`;
     runner.style.opacity = '1';
   }, []);
 
@@ -65,11 +64,22 @@ export function SiteHeader({ subpage = false }: { subpage?: boolean } = {}) {
     setMenuOpen(false);
     const id = window.requestAnimationFrame(resetRunnerToActive);
     window.addEventListener('resize', resetRunnerToActive);
+    const nav = navRef.current;
+    const ro =
+      typeof ResizeObserver !== 'undefined' && nav
+        ? new ResizeObserver(resetRunnerToActive)
+        : null;
+    if (ro && nav) {
+      ro.observe(nav);
+      if (nav.parentElement) ro.observe(nav.parentElement);
+    }
+    document.fonts?.ready.then(resetRunnerToActive).catch(() => {});
     return () => {
       window.cancelAnimationFrame(id);
       window.removeEventListener('resize', resetRunnerToActive);
+      ro?.disconnect();
     };
-  }, [pathname, resetRunnerToActive]);
+  }, [pathname, user, loading, compact, resetRunnerToActive]);
 
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';

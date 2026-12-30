@@ -403,11 +403,37 @@
   border-radius: 999px;
   font-size: 12.5px;
   font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 210px;
   text-decoration: none;
   border: 1px solid rgba(255, 255, 255, 0.14);
   color: #f4f4f6;
   background: rgba(255, 255, 255, 0.06);
   transition: background 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.nav-auth-chip span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mast nav a {
+  white-space: nowrap;
+}
+
+.mast #runner {
+  top: 0;
+}
+
+@media (max-width: 1120px) {
+  .mast nav { margin-left: 0; }
+  .mast nav a { padding: 10px 11px; }
+  .mast .nav-auth-chip { max-width: 175px; }
 }
 
 .nav-auth-chip:hover {
