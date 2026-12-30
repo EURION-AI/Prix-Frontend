@@ -62,6 +62,7 @@ export function TeamOrganizations({ initialInviteToken = '' }: { initialInviteTo
   const [standards, setStandards] = useState<OrgStandard[]>([]);
   const [analytics, setAnalytics] = useState<OrgAnalytics | null>(null);
   const [inviteToken, setInviteToken] = useState(initialInviteToken);
+  const [newOrgName, setNewOrgName] = useState('');
   const [createdInvite, setCreatedInvite] = useState<{ githubLogin: string; role: string; token: string } | null>(null);
   const [copiedInvite, setCopiedInvite] = useState<'token' | 'link' | null>(null);
   const [inviteLogin, setInviteLogin] = useState('');
@@ -154,26 +155,57 @@ export function TeamOrganizations({ initialInviteToken = '' }: { initialInviteTo
         </div>
       )}
 
-      <form
-        style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void runAction('accept', async () => {
-            await callTeams({ action: 'accept-invite', token: inviteToken.trim() });
-            setInviteToken('');
-            await loadOrgs();
-            setNotice({ kind: 'ok', text: 'Invitation accepted.' });
-          });
-        }}
-      >
-        <input className="app-input" style={{ maxWidth: 280 }} placeholder="Paste organization invite token…" value={inviteToken} onChange={(e) => setInviteToken(e.target.value)} />
-        <button type="submit" className="button outline small" disabled={inviteToken.trim().length < 16 || Boolean(busy)}>
-          {busy === 'accept' ? 'Joining…' : 'Accept Invite'}
-        </button>
-      </form>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
+        <form
+          style={{ display: 'flex', gap: 8, flexWrap: 'wrap', flex: '1 1 280px' }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void runAction('create', async () => {
+              const res = await callTeams({ action: 'create', displayName: newOrgName.trim() });
+              setNewOrgName('');
+              await loadOrgs();
+              if (res?.organization?.org_id) {
+                setSelectedOrgId(Number(res.organization.org_id));
+              }
+              setTab('members');
+              setNotice({ kind: 'ok', text: `Created organization "${res.organization?.display_name || 'Organization'}".` });
+            });
+          }}
+        >
+          <input
+            className="app-input"
+            style={{ flex: '1 1 180px', maxWidth: 260 }}
+            placeholder="New organization name…"
+            aria-label="New organization name"
+            value={newOrgName}
+            onChange={(e) => setNewOrgName(e.target.value)}
+          />
+          <button type="submit" className="button primary small" disabled={newOrgName.trim().length < 2 || Boolean(busy)}>
+            {busy === 'create' ? 'Creating…' : 'Create Organization'}
+          </button>
+        </form>
+
+        <form
+          style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void runAction('accept', async () => {
+              await callTeams({ action: 'accept-invite', token: inviteToken.trim() });
+              setInviteToken('');
+              await loadOrgs();
+              setNotice({ kind: 'ok', text: 'Invitation accepted.' });
+            });
+          }}
+        >
+          <input className="app-input" style={{ maxWidth: 240 }} placeholder="Paste organization invite token…" value={inviteToken} onChange={(e) => setInviteToken(e.target.value)} />
+          <button type="submit" className="button outline small" disabled={inviteToken.trim().length < 16 || Boolean(busy)}>
+            {busy === 'accept' ? 'Joining…' : 'Accept Invite'}
+          </button>
+        </form>
+      </div>
 
       {!activeOrg ? (
-        <p className="app-stat-meta">No active organization memberships yet. Ask an organization admin for an invite link or token and paste it above.</p>
+        <p className="app-stat-meta">No active organization memberships yet. Create an organization above (Team plan) or paste an invite token from an admin.</p>
       ) : (
         <>
           <div role="tablist" aria-label="Organization sections" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
