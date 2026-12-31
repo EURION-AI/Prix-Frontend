@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { renderInline } from '@/components/ui/SafeMarkdown';
 
 interface RepoChoice { id: number; full_name: string }
 interface Workspace {
@@ -351,11 +352,11 @@ export function ConnectedApps({ repos }: { repos: RepoChoice[] }) {
                           {f.severity.toUpperCase()}
                         </span>
                         <span className="app-badge">{f.category}</span>
-                        <strong>{f.title}</strong>
+                        <strong>{renderInline(f.title, `dbt-${idx}`)}</strong>
                         <span className="app-stat-meta">{f.filePath}:{f.line}</span>
                       </div>
                       <div style={{ fontFamily: 'var(--mono)', fontSize: 12, marginBottom: 4, opacity: 0.85 }}>{f.evidence}</div>
-                      <div className="app-stat-meta">{f.recommendation}</div>
+                      <div className="app-stat-meta">{renderInline(f.recommendation, `dbr-${idx}`)}</div>
                     </div>
                   ))
                 )}
