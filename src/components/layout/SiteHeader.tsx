@@ -63,20 +63,29 @@ export function SiteHeader({ subpage = false }: { subpage?: boolean } = {}) {
   useEffect(() => {
     setMenuOpen(false);
     const id = window.requestAnimationFrame(resetRunnerToActive);
+    // Re-measure after the sticky compact pill CSS transition finishes so #runner never drifts left
+    const t1 = window.setTimeout(resetRunnerToActive, 220);
+    const t2 = window.setTimeout(resetRunnerToActive, 460);
     window.addEventListener('resize', resetRunnerToActive);
     const nav = navRef.current;
+    const bar = nav?.parentElement ?? null;
+    const onTransitionEnd = () => resetRunnerToActive();
+    bar?.addEventListener('transitionend', onTransitionEnd);
     const ro =
       typeof ResizeObserver !== 'undefined' && nav
         ? new ResizeObserver(resetRunnerToActive)
         : null;
     if (ro && nav) {
       ro.observe(nav);
-      if (nav.parentElement) ro.observe(nav.parentElement);
+      if (bar) ro.observe(bar);
     }
     document.fonts?.ready.then(resetRunnerToActive).catch(() => {});
     return () => {
       window.cancelAnimationFrame(id);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
       window.removeEventListener('resize', resetRunnerToActive);
+      bar?.removeEventListener('transitionend', onTransitionEnd);
       ro?.disconnect();
     };
   }, [pathname, user, loading, compact, resetRunnerToActive]);
