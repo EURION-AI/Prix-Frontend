@@ -225,7 +225,7 @@ export function ConnectedApps({ repos }: { repos: RepoChoice[] }) {
             <input
               className="app-input"
               style={{ maxWidth: 240 }}
-              placeholder="Targets (e.g. api, auth, billing)"
+              placeholder="Targets (optional, comma-separated)"
               aria-label="Impact analysis targets"
               value={impactTargets}
               onChange={(e) => setImpactTargets(e.target.value)}
@@ -239,7 +239,7 @@ export function ConnectedApps({ repos }: { repos: RepoChoice[] }) {
                 const res = await callConnected('connected/analyze', {
                   action: 'impact', repo: activeRepo.full_name, repositoryId: activeRepo.id,
                   workspaceId: selectedWsId || undefined,
-                  targets: targets.length ? targets : ['api', 'auth'],
+                  targets,
                 });
                 setAnalysisOutput({ label: 'Impact Analysis', payload: res.report });
               })}
