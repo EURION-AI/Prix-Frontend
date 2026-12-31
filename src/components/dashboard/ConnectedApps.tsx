@@ -238,6 +238,7 @@ export function ConnectedApps({ repos }: { repos: RepoChoice[] }) {
                 const targets = impactTargets.split(',').map((s) => s.trim()).filter(Boolean);
                 const res = await callConnected('connected/analyze', {
                   action: 'impact', repo: activeRepo.full_name, repositoryId: activeRepo.id,
+                  workspaceId: selectedWsId || undefined,
                   targets: targets.length ? targets : ['api', 'auth'],
                 });
                 setAnalysisOutput({ label: 'Impact Analysis', payload: res.report });
@@ -251,9 +252,13 @@ export function ConnectedApps({ repos }: { repos: RepoChoice[] }) {
               disabled={Boolean(busy)}
               onClick={() => void run('contracts', async () => {
                 const res = await callConnected('connected/analyze', {
-                  action: 'contracts', repo: activeRepo.full_name, repositoryId: activeRepo.id, expectations: [],
+                  action: 'contracts', repo: activeRepo.full_name, repositoryId: activeRepo.id,
+                  workspaceId: selectedWsId || undefined,
                 });
-                setAnalysisOutput({ label: 'API Contracts', payload: res.report });
+                setAnalysisOutput({
+                  label: res.mode ? `API Contracts (${res.mode})` : 'API Contracts',
+                  payload: res.report,
+                });
               })}
             >
               {busy === 'contracts' ? 'Checking…' : 'Contracts'}
