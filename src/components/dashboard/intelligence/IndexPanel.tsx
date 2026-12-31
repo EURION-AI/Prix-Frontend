@@ -69,7 +69,7 @@ export function IndexPanel({
             <option value="database">Database</option>
             <option value="architecture">Architecture</option>
           </select>
-          <input className="app-input" style={{ width: 90 }} type="number" min="0" max="2" step="0.05" aria-label="Max audit budget USD" value={schedBudget} onChange={(e) => setSchedBudget(e.target.value)} />
+          <input className="app-input" style={{ width: 118, minWidth: 100 }} type="number" min="0" max="2" step="0.05" aria-label="Max audit budget USD" value={schedBudget} onChange={(e) => setSchedBudget(e.target.value)} />
           <button
             type="button"
             className="button outline small"
