@@ -155,9 +155,9 @@ export function TeamOrganizations({ initialInviteToken = '' }: { initialInviteTo
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start', marginBottom: 12 }}>
         <form
-          style={{ display: 'flex', gap: 8, flexWrap: 'wrap', flex: '1 1 280px' }}
+          style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', flex: '1 1 320px', minWidth: 0 }}
           onSubmit={(e) => {
             e.preventDefault();
             void runAction('create', async () => {
@@ -174,7 +174,7 @@ export function TeamOrganizations({ initialInviteToken = '' }: { initialInviteTo
         >
           <input
             className="app-input"
-            style={{ flex: '1 1 180px', maxWidth: 260 }}
+            style={{ flex: '1 1 180px', minWidth: 0, maxWidth: 260 }}
             placeholder="New organization name…"
             aria-label="New organization name"
             value={newOrgName}
@@ -186,7 +186,7 @@ export function TeamOrganizations({ initialInviteToken = '' }: { initialInviteTo
         </form>
 
         <form
-          style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
+          style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', flex: '1 1 300px', minWidth: 0, justifyContent: 'flex-end' }}
           onSubmit={(e) => {
             e.preventDefault();
             void runAction('accept', async () => {
@@ -197,7 +197,7 @@ export function TeamOrganizations({ initialInviteToken = '' }: { initialInviteTo
             });
           }}
         >
-          <input className="app-input" style={{ maxWidth: 240 }} placeholder="Paste organization invite token…" value={inviteToken} onChange={(e) => setInviteToken(e.target.value)} />
+          <input className="app-input" style={{ flex: '1 1 180px', minWidth: 0, maxWidth: 260 }} placeholder="Paste organization invite token…" value={inviteToken} onChange={(e) => setInviteToken(e.target.value)} />
           <button type="submit" className="button outline small" disabled={inviteToken.trim().length < 16 || Boolean(busy)}>
             {busy === 'accept' ? 'Joining…' : 'Accept Invite'}
           </button>
@@ -336,13 +336,43 @@ export function TeamOrganizations({ initialInviteToken = '' }: { initialInviteTo
           )}
 
           {tab === 'analytics' && (
-            <div>
+            <div style={{ display: 'grid', gap: 12 }}>
               {!analytics ? (
-                <p className="app-stat-meta">No analytics available.</p>
-              ) : (
-                <div className="app-stat-meta">
-                  Plan: <strong>{analytics.plan}</strong> · Seats: <strong>{analytics.activeSeats}/{analytics.seatLimit}</strong> · Shared ops (mo): <strong>{analytics.sharedOperationsMonthly}</strong> · Active standards: <strong>{analytics.activeStandards}</strong>
+                <div style={{ padding: 14, borderRadius: 10, border: '1px solid #8883', background: 'rgba(120,120,140,0.04)' }}>
+                  <div style={{ fontWeight: 600, marginBottom: 4 }}>No analytics recorded yet</div>
+                  <p className="app-stat-meta" style={{ margin: 0 }}>
+                    Invite teammates, add organization standards, or run PR audits to populate seat usage, shared operations, and permission events.
+                  </p>
                 </div>
+              ) : (
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+                    {[
+                      { label: 'Plan', value: analytics.plan.toUpperCase() },
+                      { label: 'Active seats', value: `${analytics.activeSeats} / ${analytics.seatLimit}` },
+                      { label: 'Shared ops (mo)', value: String(analytics.sharedOperationsMonthly) },
+                      { label: 'Active standards', value: String(analytics.activeStandards) },
+                    ].map((stat) => (
+                      <div key={stat.label} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid #8883', background: 'rgba(120,120,140,0.04)' }}>
+                        <div className="app-stat-meta" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{stat.label}</div>
+                        <div style={{ fontSize: 18, fontWeight: 700, marginTop: 2 }}>{stat.value}</div>
+                      </div>
+                    ))}
+                  </div>
+                  {analytics.recentPermissionEvents?.length > 0 ? (
+                    <div style={{ display: 'grid', gap: 6 }}>
+                      <div className="app-stat-meta" style={{ fontWeight: 600 }}>Recent permission events</div>
+                      {analytics.recentPermissionEvents.slice(0, 6).map((ev, idx) => (
+                        <div key={`${ev.action}-${ev.created_at}-${idx}`} style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '6px 10px', borderRadius: 8, border: '1px solid #8883', fontSize: 12.5 }}>
+                          <span><strong>{ev.action}</strong> by @{ev.actor_login}</span>
+                          <span className="app-stat-meta">{new Date(ev.created_at).toLocaleString()}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="app-stat-meta" style={{ margin: 0 }}>No permission changes recorded yet.</p>
+                  )}
+                </>
               )}
             </div>
           )}
