@@ -35,6 +35,7 @@ export function RepoIntelligence({ repos }: { repos: RepoChoice[] }) {
   const [activeAuditId, setActiveAuditId] = useState<string>('');
   const activeAuditIdRef = useRef<string>('');
   activeAuditIdRef.current = activeAuditId;
+  const loadSeqRef = useRef<number>(0);
   const [findings, setFindings] = useState<FindingRow[]>([]);
 
   const [schedFreq, setSchedFreq] = useState<'daily' | 'weekly' | 'biweekly' | 'paused'>('weekly');
@@ -50,11 +51,14 @@ export function RepoIntelligence({ repos }: { repos: RepoChoice[] }) {
 
   const loadTabData = useCallback(async (signal?: AbortSignal) => {
     if (!activeRepo) return;
+    const seq = ++loadSeqRef.current;
+    const isStale = () => Boolean(signal?.aborted) || seq !== loadSeqRef.current;
     setNotice(null);
     const payload = { repo: activeRepo.full_name, repositoryId: activeRepo.id };
     try {
       if (tab === 'audits' || tab === 'findings') {
         const data = await apiPost('intelligence/audits', { ...payload, action: 'list' }, signal);
+        if (isStale()) return;
         setAudits(data.audits || []);
         setSchedule(data.schedule || null);
         if (data.schedule) {
@@ -70,6 +74,7 @@ export function RepoIntelligence({ repos }: { repos: RepoChoice[] }) {
         if (firstId) {
           if (firstId !== preferredId) setActiveAuditId(firstId);
           const detail = await apiPost('intelligence/audits', { ...payload, action: 'get', auditId: firstId }, signal);
+          if (isStale()) return;
           setFindings(detail.findings || []);
         } else {
           if (preferredId) setActiveAuditId('');
@@ -77,19 +82,23 @@ export function RepoIntelligence({ repos }: { repos: RepoChoice[] }) {
         }
       } else if (tab === 'memory') {
         const data = await apiPost('intelligence/memory', { ...payload, action: 'list' }, signal);
+        if (isStale()) return;
         setMemories(data.memories || []);
       } else if (tab === 'chat') {
         const data = await apiPost('intelligence/chat', { ...payload, action: 'list-conversations' }, signal);
+        if (isStale()) return;
         setConversations(data.conversations || []);
       } else if (tab === 'docs') {
         const data = await apiPost('intelligence/docs', { ...payload, action: 'list' }, signal);
+        if (isStale()) return;
         setDocsProposals(data.proposals || []);
       } else if (tab === 'index') {
         const data = await apiPost('intelligence/index', { ...payload, action: 'status' }, signal);
+        if (isStale()) return;
         setIndexInfo(data);
       }
     } catch (e: any) {
-      if (!signal?.aborted) setNotice({ kind: 'warn', text: e?.message || 'Unable to load repository intelligence.' });
+      if (!isStale()) setNotice({ kind: 'warn', text: e?.message || 'Unable to load repository intelligence.' });
     }
   }, [activeRepo, tab]);
 
@@ -132,11 +141,20 @@ export function RepoIntelligence({ repos }: { repos: RepoChoice[] }) {
           style={{ width: 'auto' }}
           value={activeRepo.id}
           onChange={(e) => {
+            loadSeqRef.current++;
             setSelectedRepoId(Number(e.target.value));
+            setIndexInfo(null);
+            setAudits([]);
+            setSchedule(null);
+            setFindings([]);
+            setMemories([]);
+            setConversations([]);
+            setDocsProposals([]);
             setActiveAuditId('');
             setActiveConvId('');
             setMessages([]);
             setPreviewDoc(null);
+            setNotice(null);
           }}
         >
           {repos.map((r) => (
