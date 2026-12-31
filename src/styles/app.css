@@ -395,6 +395,40 @@
 }
 
 /* Navbar Auth Pill Extension */
+.mast .bar {
+  gap: clamp(10px, 1.5vw, 20px);
+  min-width: 0;
+}
+
+@media (min-width: 761px) {
+  .mast .bar {
+    overflow: hidden;
+  }
+}
+
+.mast .wordmark {
+  flex-shrink: 0;
+}
+
+.mast nav {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.mast.compact nav {
+  margin-left: clamp(8px, 2vw, 32px);
+}
+
+.mast .actions {
+  gap: clamp(8px, 1.1vw, 16px);
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.mast .actions :is(#theme, .toggle) {
+  flex-shrink: 0;
+}
+
 .nav-auth-chip {
   display: inline-flex;
   align-items: center;
@@ -407,12 +441,18 @@
   white-space: nowrap;
   flex-shrink: 1;
   min-width: 0;
-  max-width: 210px;
+  max-width: min(210px, 18vw);
+  overflow: hidden;
   text-decoration: none;
   border: 1px solid rgba(255, 255, 255, 0.14);
   color: #f4f4f6;
   background: rgba(255, 255, 255, 0.06);
   transition: background 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.mast.compact .nav-auth-chip {
+  max-width: min(190px, 16vw);
+  padding: 5px 11px;
 }
 
 .nav-auth-chip span {
@@ -431,9 +471,9 @@
 }
 
 @media (max-width: 1120px) {
-  .mast nav { margin-left: 0; }
+  .mast nav, .mast.compact nav { margin-left: 0; }
   .mast nav a { padding: 10px 11px; }
-  .mast .nav-auth-chip { max-width: 175px; }
+  .mast .nav-auth-chip, .mast.compact .nav-auth-chip { max-width: 165px; }
 }
 
 .nav-auth-chip:hover {
