@@ -175,7 +175,7 @@ export function AutonomousRuns({ repos }: { repos: RepoChoice[] }) {
               <article key={run.id} style={{ padding: 12, border: '1px solid #8883', borderRadius: 8 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                   <div>
-                    <strong>{run.kind}</strong> · <code>{run.target_ref}</code> ·{' '}
+                    <strong>{run.kind}</strong> · <code>{run.target_ref.replace(/:+$/, '')}</code> ·{' '}
                     <span className={`app-badge ${run.status === 'completed' ? 'app-badge-green' : ''}`}>{run.status}</span>
                     {stale && run.status === 'awaiting_approval' && <span className="app-badge">stale SHA</span>}
                   </div>

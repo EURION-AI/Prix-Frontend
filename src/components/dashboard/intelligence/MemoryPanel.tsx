@@ -6,6 +6,7 @@ import { apiPost, type MemoryRow, type NoticeFn, type RepoPayload, type RunActio
 export function MemoryPanel({
   repoPayload,
   memories,
+  loading = false,
   busy,
   runAction,
   setNotice,
@@ -13,6 +14,7 @@ export function MemoryPanel({
 }: {
   repoPayload: RepoPayload;
   memories: MemoryRow[];
+  loading?: boolean;
   busy: string;
   runAction: RunActionFn;
   setNotice: NoticeFn;
@@ -74,7 +76,9 @@ export function MemoryPanel({
           Export JSON
         </button>
       </form>
-      {memories.length === 0 ? (
+      {loading && memories.length === 0 ? (
+        <p className="app-stat-meta">Loading repository memories…</p>
+      ) : memories.length === 0 ? (
         <p className="app-stat-meta">No stored memories for this repository yet. Use <code>!prix remember &lt;rule&gt;</code> or add one above.</p>
       ) : (
         <div style={{ display: 'grid', gap: 8 }}>

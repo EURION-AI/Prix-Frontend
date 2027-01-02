@@ -6,6 +6,7 @@ export function IndexPanel({
   repoPayload,
   indexInfo,
   schedule,
+  loading = false,
   schedFreq,
   schedScope,
   schedBudget,
@@ -20,6 +21,7 @@ export function IndexPanel({
   repoPayload: RepoPayload;
   indexInfo: any;
   schedule: any;
+  loading?: boolean;
   schedFreq: 'daily' | 'weekly' | 'biweekly' | 'paused';
   schedScope: AuditScope;
   schedBudget: string;
@@ -36,9 +38,11 @@ export function IndexPanel({
       <div style={{ padding: 12, border: '1px solid #8883', borderRadius: 8 }}>
         <h3 style={{ margin: '0 0 6px', fontSize: 15 }}>Repository Index Status</h3>
         <p className="app-stat-meta" style={{ margin: '0 0 8px' }}>
-          {indexInfo?.state
-            ? `Indexed ${indexInfo.entryCount} files (${indexInfo.state.symbol_count} symbols) at ${String(indexInfo.commitSha).slice(0, 8)}${indexInfo.stale ? ' · stale relative to latest commit' : ''}`
-            : 'Repository has not been indexed yet.'}
+          {loading && !indexInfo
+            ? 'Loading repository index status…'
+            : indexInfo?.state
+              ? `Indexed ${indexInfo.entryCount} files (${indexInfo.state.symbol_count} symbols) at ${String(indexInfo.commitSha).slice(0, 8)}${indexInfo.stale ? ' · stale relative to latest commit' : ''}`
+              : 'Repository has not been indexed yet.'}
         </p>
         <button
           type="button"

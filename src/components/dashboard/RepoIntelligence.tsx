@@ -26,6 +26,7 @@ export function RepoIntelligence({ repos }: { repos: RepoChoice[] }) {
     [repos, selectedRepoId],
   );
   const [tab, setTab] = useState<TabKey>('audits');
+  const [tabLoading, setTabLoading] = useState<boolean>(true);
   const [busy, setBusy] = useState<string>('');
   const [notice, setNotice] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
 
@@ -53,6 +54,7 @@ export function RepoIntelligence({ repos }: { repos: RepoChoice[] }) {
     if (!activeRepo) return;
     const seq = ++loadSeqRef.current;
     const isStale = () => Boolean(signal?.aborted) || seq !== loadSeqRef.current;
+    setTabLoading(true);
     setNotice(null);
     const payload = { repo: activeRepo.full_name, repositoryId: activeRepo.id };
     try {
@@ -99,6 +101,8 @@ export function RepoIntelligence({ repos }: { repos: RepoChoice[] }) {
       }
     } catch (e: any) {
       if (!isStale()) setNotice({ kind: 'warn', text: e?.message || 'Unable to load repository intelligence.' });
+    } finally {
+      if (!isStale()) setTabLoading(false);
     }
   }, [activeRepo, tab]);
 
@@ -143,6 +147,7 @@ export function RepoIntelligence({ repos }: { repos: RepoChoice[] }) {
           onChange={(e) => {
             loadSeqRef.current++;
             setSelectedRepoId(Number(e.target.value));
+            setTabLoading(true);
             setIndexInfo(null);
             setAudits([]);
             setSchedule(null);
@@ -178,7 +183,12 @@ export function RepoIntelligence({ repos }: { repos: RepoChoice[] }) {
             role="tab"
             aria-selected={tab === key}
             className={`button small ${tab === key ? 'primary' : 'outline'}`}
-            onClick={() => setTab(key)}
+            onClick={() => {
+              if (key !== tab) {
+                setTabLoading(true);
+                setTab(key);
+              }
+            }}
           >
             {label}
           </button>
@@ -220,6 +230,7 @@ export function RepoIntelligence({ repos }: { repos: RepoChoice[] }) {
         <MemoryPanel
           repoPayload={repoPayload}
           memories={memories}
+          loading={tabLoading}
           busy={busy}
           runAction={runAction}
           setNotice={setNotice}
@@ -259,6 +270,7 @@ export function RepoIntelligence({ repos }: { repos: RepoChoice[] }) {
           repoPayload={repoPayload}
           indexInfo={indexInfo}
           schedule={schedule}
+          loading={tabLoading}
           schedFreq={schedFreq}
           schedScope={schedScope}
           schedBudget={schedBudget}

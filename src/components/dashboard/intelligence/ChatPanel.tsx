@@ -71,15 +71,34 @@ export function ChatPanel({
           New Thread
         </button>
       </form>
-      {conversations.length > 0 && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {conversations.slice(0, 6).map((c) => (
-            <button key={c.id} type="button" className={`button small ${activeConvId === c.id ? 'dark' : 'outline'}`} onClick={() => void openConversation(c.id)}>
-              {c.title.slice(0, 32)}
-            </button>
-          ))}
-        </div>
-      )}
+      {conversations.length > 0 && (() => {
+        const seen = new Map<string, number>();
+        const deduped = conversations.slice(0, 12).filter((c) => {
+          const norm = c.title.trim().toLowerCase().slice(0, 32);
+          if (c.id !== activeConvId && seen.has(norm)) return false;
+          seen.set(norm, (seen.get(norm) || 0) + 1);
+          return true;
+        }).slice(0, 6);
+        return (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {deduped.map((c) => {
+              const short = c.title.length > 32 ? `${c.title.slice(0, 31).trimEnd()}…` : c.title;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  title={c.title}
+                  className={`button small ${activeConvId === c.id ? 'dark' : 'outline'}`}
+                  style={{ maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                  onClick={() => void openConversation(c.id)}
+                >
+                  {short}
+                </button>
+              );
+            })}
+          </div>
+        );
+      })()}
       <div style={{ display: 'grid', gap: 8 }}>
         {messages.map((m, idx) => (
           <div key={m.id || idx} style={{ padding: 12, borderRadius: 10, background: m.role === 'user' ? 'rgba(120,120,140,0.12)' : 'rgba(120,120,140,0.06)' }}>

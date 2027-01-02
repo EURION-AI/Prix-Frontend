@@ -30,24 +30,31 @@ export function SiteHeader({ subpage = false }: { subpage?: boolean } = {}) {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const { user, loading } = useAuth();
 
-  const moveRunner = useCallback((el: HTMLElement | null) => {
+  const moveRunner = useCallback((el: HTMLElement | null, instant = false) => {
     const runner = runnerRef.current;
     const nav = navRef.current;
     if (!runner || !nav || !el) {
       if (runner) runner.style.opacity = '0';
       return;
     }
+    if (instant) {
+      runner.style.transition = 'none';
+    }
     runner.style.width = `${el.offsetWidth}px`;
     runner.style.height = `${el.offsetHeight}px`;
     runner.style.transform = `translate3d(${el.offsetLeft}px, ${el.offsetTop}px, 0)`;
     runner.style.opacity = '1';
+    if (instant) {
+      void runner.offsetWidth;
+      runner.style.transition = '';
+    }
   }, []);
 
-  const resetRunnerToActive = useCallback(() => {
+  const resetRunnerToActive = useCallback((instant = false) => {
     const nav = navRef.current;
     if (!nav) return;
     const active = nav.querySelector<HTMLElement>('a[aria-current="page"]');
-    moveRunner(active);
+    moveRunner(active, instant);
   }, [moveRunner]);
 
   useEffect(() => {
@@ -62,29 +69,40 @@ export function SiteHeader({ subpage = false }: { subpage?: boolean } = {}) {
 
   useEffect(() => {
     setMenuOpen(false);
-    const id = window.requestAnimationFrame(resetRunnerToActive);
+    const id = window.requestAnimationFrame(() => resetRunnerToActive(false));
     // Re-measure after the sticky compact pill CSS transition finishes so #runner never drifts left
-    const t1 = window.setTimeout(resetRunnerToActive, 220);
-    const t2 = window.setTimeout(resetRunnerToActive, 460);
-    window.addEventListener('resize', resetRunnerToActive);
+    const t1 = window.setTimeout(() => resetRunnerToActive(true), 220);
+    const t2 = window.setTimeout(() => resetRunnerToActive(true), 460);
+    let resizeRaf = 0;
+    let resizeSettle = 0;
+    const onResize = () => {
+      resetRunnerToActive(true);
+      window.cancelAnimationFrame(resizeRaf);
+      resizeRaf = window.requestAnimationFrame(() => resetRunnerToActive(true));
+      window.clearTimeout(resizeSettle);
+      resizeSettle = window.setTimeout(() => resetRunnerToActive(true), 120);
+    };
+    window.addEventListener('resize', onResize);
     const nav = navRef.current;
     const bar = nav?.parentElement ?? null;
-    const onTransitionEnd = () => resetRunnerToActive();
+    const onTransitionEnd = () => resetRunnerToActive(true);
     bar?.addEventListener('transitionend', onTransitionEnd);
     const ro =
       typeof ResizeObserver !== 'undefined' && nav
-        ? new ResizeObserver(resetRunnerToActive)
+        ? new ResizeObserver(onResize)
         : null;
     if (ro && nav) {
       ro.observe(nav);
       if (bar) ro.observe(bar);
     }
-    document.fonts?.ready.then(resetRunnerToActive).catch(() => {});
+    document.fonts?.ready.then(() => resetRunnerToActive(true)).catch(() => {});
     return () => {
       window.cancelAnimationFrame(id);
+      window.cancelAnimationFrame(resizeRaf);
       window.clearTimeout(t1);
       window.clearTimeout(t2);
-      window.removeEventListener('resize', resetRunnerToActive);
+      window.clearTimeout(resizeSettle);
+      window.removeEventListener('resize', onResize);
       bar?.removeEventListener('transitionend', onTransitionEnd);
       ro?.disconnect();
     };
@@ -123,7 +141,7 @@ export function SiteHeader({ subpage = false }: { subpage?: boolean } = {}) {
             aria-label="Main"
             id="nav"
             className={menuOpen ? 'open' : undefined}
-            onMouseLeave={resetRunnerToActive}
+            onMouseLeave={() => resetRunnerToActive(false)}
           >
             <span ref={runnerRef} id="runner" aria-hidden="true" />
             {NAV_ITEMS.map((item) => {
