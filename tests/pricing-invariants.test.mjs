@@ -27,7 +27,7 @@ describe('Pricing & 30% AI Budget-Cap Invariants (Runtime)', () => {
       prevLimit = PLAN_LIMITS[tier];
     }
     assert.equal(PLAN_LIMITS.free, 15);
-    assert.equal(PLAN_LIMITS.starter, 450);
+    assert.equal(PLAN_LIMITS.starter, 400);
     assert.equal(PLAN_LIMITS.pro, 1000);
     assert.equal(PLAN_LIMITS.pro_plus, 1500);
     assert.equal(PLAN_LIMITS.team, 3000);

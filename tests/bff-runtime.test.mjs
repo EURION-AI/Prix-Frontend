@@ -34,12 +34,20 @@ it('keeps config on the exact authenticated BFF route', async () => {
   assert.equal((await handler('github/config','POST',{origin:'https://other.example'})).status,403);
   assert.equal((await handler('github/config/extra','POST',{origin:site})).status,404);
 });
-it('keeps callback credentials and internal endpoints outside the browser proxy',async()=>{
-  const handler=proxy(async()=>Response.json({jobs:[]}));
-  assert.equal((await handler('verification/callback','POST',{origin:site})).status,404);
+it('keeps internal endpoints blocked and strips PRIX_API_SECRET on verification/callback',async()=>{
+  const seen=[];
+  const handler=proxy(async(url,init)=>{
+    seen.push({url:String(url),auth:init.headers.get('authorization')});
+    return Response.json({jobs:[]});
+  });
+  assert.equal((await handler('verification/callback','POST',{origin:site})).status,200);
+  assert.equal((await handler('verification/callback','POST',{origin:site,authorization:'Bearer job-hmac-token'})).status,200);
+  assert.equal(seen[0].auth,null);
+  assert.equal(seen[1].auth,'Bearer job-hmac-token');
   assert.equal((await handler('verification/worker','POST',{origin:site})).status,404);
   assert.equal((await handler('verification/jobs','POST',{origin:'https://other.example'})).status,403);
   assert.equal((await handler('verification/jobs','POST',{origin:site})).status,200);
+  assert.equal(seen[2].auth,'Bearer test-secret');
 });
 it('allows exact Phase 3 intelligence and entitlements routes while blocking cross-origin and subpaths', async () => {
   const handler = proxy(async () => Response.json({ ok: true }));
